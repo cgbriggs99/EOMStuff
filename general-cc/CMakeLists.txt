@@ -35,7 +35,7 @@ endif ()
 
 set(CMAKE_CXX_STANDARD 20)
 
-project(general_cc CXX)
+project(general_cc CXX C Fortran)
 
 if("${CMAKE_BUILD_TYPE}" STREQUAL "Release")
 	set(testing_default OFF)
@@ -48,6 +48,8 @@ option(GeneralCC_ENABLE_TESTING "Whether to build unit tests." ${testing_default
 if(${GeneralCC_ENABLE_TESTING})
 	enable_testing()
 endif()
+
+find_package(OpenMP COMPONENTS CXX C Fortran REQUIRED)
 
 find_package(psi4 1 REQUIRED)
 

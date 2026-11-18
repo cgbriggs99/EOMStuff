@@ -853,7 +853,7 @@ std::string FactoredDiagram::to_string_latex(int i_start, int a_start, int m_sta
                 *stream << '-';
                 den = -den;
             } else if (curr_pos != 0) {
-                *stream << ' + ';
+                *stream << " + ";
             }
 
             if (den != 1) {

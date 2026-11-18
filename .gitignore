@@ -61,3 +61,4 @@ timer.dat
 *.clean
 *.out
 *.dat
+/build/

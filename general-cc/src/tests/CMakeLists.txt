@@ -7,7 +7,7 @@ foreach(test IN LISTS TESTS)
 	
 	add_executable(${name} ${test})
 	
-	target_link_libraries(${name} PUBLIC psi4::core Einsums::Einsums Catch2::Catch2WithMain general_cc_lib diagrams::diagrams)
+	target_link_libraries(${name} PUBLIC psi4::core Einsums::Einsums Catch2::Catch2WithMain general_cc_lib diagrams::diagrams ${Python_LIBRARIES})
 	
 	add_test(NAME ${name} COMMAND ${name})
 endforeach()
