@@ -1,0 +1,30 @@
+import general_cc
+
+molecule h2o {
+0 1
+O
+H 1 0.957507
+H 1 0.957507 2 103.660822
+symmetry c1
+}
+
+set REFERENCE rhf
+set SCF_TYPE pk
+set MP2_TYPE conv
+set CC_TYPE conv
+set GENERAL_CC {
+    METHOD lccd
+    PRINT 4
+    T1_TRANSFORM False
+    DIIS_T1 False
+    DIIS_T2 False
+    E_CONVERGENCE 1e-10
+}
+
+set basis sto-3g
+
+E_expected = energy("ccsd")
+
+E_obtained = energy("general_cc")
+
+print(f"Got {E_obtained}, expected {E_expected}, difference {abs(E_obtained - E_expected)}")

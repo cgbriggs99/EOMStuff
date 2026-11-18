@@ -56,3 +56,8 @@ __pycache__
 */output.dat
 timer.dat
 .settings
+*.tensor
+*.h5
+*.clean
+*.out
+*.dat

@@ -21,37 +21,37 @@ Based on the work of K\'allay and Surj\'an, the following in table~\ref{diagrams
   \begin{longtable}{cccccc}
     \multicolumn{4}{c}{Amplitude triplets} & Interaction & Restrictions\\
     \hline
-    \multicolumn{6}{c}{0: $f_{ab}$}\\
+    \multicolumn{6}{c}{0: $f_{ab}$, 1 possibility}\\
     \hline
     X11 & 000 & 000 & 000 & 0 & $X = n$\\
     \hline
-    \multicolumn{6}{c}{1: $f_{ij}$}\\
+    \multicolumn{6}{c}{1: $f_{ij}$, 1 possibility}\\
     \hline
     X10 & 000 & 000 & 000 & 1 & $X = n$\\
     \hline
-    \multicolumn{6}{c}{2: $f_{ia}$}\\
+    \multicolumn{6}{c}{2: $f_{ia}$, 3 possibilities}\\
     \hline
     X21 & 000 & 000 & 000 & 2 & $X = n + 1$\\
     X11 & Y10 & 000 & 000 & 2 & $X + Y = n + 1, X \ge Y$\\
     X10 & Y11 & 000 & 000 & 2 & $X + Y = n + 1, X > Y$\\
     \hline
-    \multicolumn{6}{c}{3: $\tei{ab}{cd}$}\\
+    \multicolumn{6}{c}{3: $\tei{ab}{cd}$, 2 possibilities}\\
     \hline
     X22 & 000 & 000 & 000 & 3 & $X = n$\\
     X11 & Y11 & 000 & 000 & 3 & $X + Y = n, X \ge Y$\\
     \hline
-    \multicolumn{6}{c}{4: $\tei{ij}{kl}$}\\
+    \multicolumn{6}{c}{4: $\tei{ij}{kl}$, 2 possibilities}\\
     \hline
     X20 & 000 & 000 & 000 & 4 & $X = n$\\
     X10 & Y10 & 000 & 000 & 4 & $X + Y = n, X\ge Y$\\
     \hline
-    \multicolumn{6}{c}{5: $\tei{ia}{jb}$}\\
+    \multicolumn{6}{c}{5: $\tei{ia}{jb}$, 3 possibilities}\\
     \hline
     X21 & 000 & 000 & 000 & 5 & $X = n$\\
     X11 & Y10 & 000 & 000 & 5 & $X + Y = n, X \ge Y$\\
     X10 & Y11 & 000 & 000 & 5 & $X + Y = n, X > Y$\\
     \hline
-    \multicolumn{6}{c}{6: $\tei{ia}{bc}$}\\
+    \multicolumn{6}{c}{6: $\tei{ia}{bc}$, 8 possibilities}\\
     \hline
     X32 & 000 & 000 & 000 & 6 & $X = n + 1$\\
     X22 & Y10 & 000 & 000 & 6 & $X + Y = n + 1, X \ge Y$\\
@@ -62,7 +62,7 @@ Based on the work of K\'allay and Surj\'an, the following in table~\ref{diagrams
     X11 & Y10 & Z11 & 000 & 6 & $X + Y + Z = n + 1, X \ge Y > Z$\\
     X10 & Y11 & Z11 & 000 & 6 & $X + Y + Z = n + 1, X > Y \ge Z$\\
     \hline
-    \multicolumn{6}{c}{7: $\tei{ij}{ak}$}\\
+    \multicolumn{6}{c}{7: $\tei{ij}{ak}$, 8 possibilities}\\
     \hline
     X31 & 000 & 000 & 000 & 7 & $X = n + 1$\\
     X21 & Y10 & 000 & 000 & 7 & $X + Y = n + 1, X \ge Y$\\
@@ -73,15 +73,15 @@ Based on the work of K\'allay and Surj\'an, the following in table~\ref{diagrams
     X10 & Y11 & Z10 & 000 & 7 & $X + Y + Z = n + 1, X > Y \ge Z$\\
     X10 & Y10 & Z11 & 000 & 7 & $X + Y + Z = n + 1, X \ge Y > Z$\\
     \hline
-    \multicolumn{6}{c}{8: $\tei{ab}{ic}$}\\
+    \multicolumn{6}{c}{8: $\tei{ab}{ic}$, 1 possibility}\\
     \hline
     X11 & 000 & 000 & 000 & 8 & $X = n - 1$\\
     \hline
-    \multicolumn{6}{c}{9: $\tei{ai}{jk}$}\\
+    \multicolumn{6}{c}{9: $\tei{ai}{jk}$, 1 possibility}\\
     \hline
     X10 & 000 & 000 & 000 & 9 & $X = n - 1$\\
     \hline
-    \multicolumn{6}{c}{10: $\tei{ij}{ab}$}\\
+    \multicolumn{6}{c}{10: $\tei{ij}{ab}$, 26 possibilities}\\
     \hline
     X42 & 000 & 000 & 000 & 10 & $X = n + 2$\\
     X32 & Y10 & 000 & 000 & 10 & $X + Y = n + 2, X \ge Y$\\
@@ -110,11 +110,11 @@ Based on the work of K\'allay and Surj\'an, the following in table~\ref{diagrams
     X10 & Y11 & Z10 & W11 & 10 & $X + Y + Z + W = n + 2, X > Y \ge Z > W$\\
     X10 & Y10 & Z11 & W11 & 10 & $X + Y + Z + W = n + 2, X \ge Y > Z \ge W$\\
     \hline
-    \multicolumn{6}{c}{11: $f_{ai}$}\\
+    \multicolumn{6}{c}{11: $f_{ai}$, 1 possibility}\\
     \hline
     000 & 000 & 000 & 000 & 11 & $n = 1$\\
     \hline
-    \multicolumn{6}{c}{12: $\tei{ab}{ij}$}\\
+    \multicolumn{6}{c}{12: $\tei{ab}{ij}$, 1 possibility}\\
     \hline
     000 & 000 & 000 & 000 & 12 & $n = 2$\\
   \caption{All possible diagram specifications for standard coupled-cluster. Here, $n$ is the order of the residual, with $n = 0$ giving the variational energy, $n = 1$ giving the singles residual, and so on.}

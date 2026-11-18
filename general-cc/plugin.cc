@@ -36,34 +36,53 @@
 #include "psi4/libpsio/psio.hpp"
 #include <diagrams/diagram.hpp>
 #include <diagrams/theory-input.hpp>
+#include <general_cc/general-cc.hpp>
+#include <Einsums/Runtime.hpp>
 
 namespace psi {
 namespace general_cc {
 
-extern "C" PSI_API
-int read_options(std::string name, Options& options)
-{
-    if (name == "GENERAL_CC"|| options.read_globals()) {
+extern "C" PSI_API int read_options(std::string name, Options& options) {
+    if (name == "GENERAL_CC" || options.read_globals()) {
         /*- The amount of information printed to the output file -*/
         options.add_int("PRINT", 1);
 
         options.add_str_i("METHOD", "CCSD");
+
+        options.add_int("MAXITERS", 100);
+
+        options.add_double("E_CONVERGENCE", 1e-6);
+
+        options.add_bool("T1_TRANSFORM", true);
+
+        options.add_int("DIIS_VECTORS", 8);
+
+        options.add_bool("DIIS_T1", true);
+
+        options.add_bool("DIIS_T2", true);
     }
 
     return true;
 }
 
-extern "C" PSI_API
-SharedWavefunction general_cc(SharedWavefunction ref_wfn, Options& options)
-{
+extern "C" PSI_API SharedWavefunction general_cc(SharedWavefunction ref_wfn, Options& options) {
+    char const* argv[] = {"general-cc"};
+    einsums::initialize(1, argv);
+
+    options.set_current_module("GENERAL_CC");
     int print = options.get_int("PRINT");
 
+    diagram::Theory theory(options.get_str("METHOD"));
 
+    H5Eset_auto(H5E_DEFAULT, (H5E_auto2_t)H5Eprint2, static_cast<void*>(stdout));
+
+    auto out_wfn = std::make_shared<GeneralCC>(theory, ref_wfn, options);
+
+    double energy = out_wfn->compute_energy();
 
     // Typically you would build a new wavefunction and populate it with data
-    return ref_wfn;
+    return out_wfn;
 }
 
-}
-} // End namespaces
-
+}  // namespace general_cc
+}  // namespace psi

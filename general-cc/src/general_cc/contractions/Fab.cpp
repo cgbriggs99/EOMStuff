@@ -6,24 +6,31 @@
  */
 
 #include <general_cc/general-cc.hpp>
+#include <Einsums/TensorAlgebra.hpp>
+#include <general_cc/orbit-string.hpp>
 
 using namespace einsums;
 
 namespace psi::general_cc {
-void GeneralCC::contract_Fab(diagram::triplet const &amps_spec, einsums::DiskTensor<double, 4> *out) const {
-
-    Tensor<double 2> const *F;
+void GeneralCC::contract_Fab(diagram::triplet const& amps_spec, einsums::DiskTensor<double, 4>* out,
+                             int denominator) const {
+    std::shared_ptr<Tensor<double, 2> const> F;
 
     // Select which F to use.
     if (t1_transformed_) {
-        F = t1_F_ab_.get();
+        F = t1_F_ab_;
     } else {
-        F = F_ab_.get();
+        F = F_ab_;
+    }
+
+    if (!F) {
+        log(4, "Skipping due to a canonical basis.\n");
+        return;
     }
 
     // The only pattern we can use is X11.
-    int const order = std::get < 0 > (amps_spec);
-    if (std::get < 1 > (amps_spec) != 1 || std::get < 2 > (amps_spec) != 1) {
+    int const order = std::get<0>(amps_spec);
+    if (std::get<1>(amps_spec) != 1 || std::get<2>(amps_spec) != 1) {
         EINSUMS_THROW_EXCEPTION(std::runtime_error, "The Fab term needs to only have one internal particle line.");
     }
 
@@ -31,26 +38,25 @@ void GeneralCC::contract_Fab(diagram::triplet const &amps_spec, einsums::DiskTen
     if (order == 1) {
         auto out_view = (*out)(All, All, 0, 0);
 
-        auto &out_tensor = out_view.get();
+        auto& out_tensor = out_view.get();
 
-        tensor_algebra::einsum(1.0, Indices { index::a, index::i }, &out_tensor, 1.0, Indices { index::a, index::e }, *F, Indices {
-                index::e, index::i }, *t1_amps_);
+        tensor_algebra::einsum(1.0, Indices{index::a, index::i}, &out_tensor, 1.0 / static_cast<double>(denominator),
+                               Indices{index::a, index::e}, *F, Indices{index::e, index::i}, *t1_amps_);
     } else {
+        Tensor<double, 1> temp_v{"Temp v", nvirt_};
 
-        Tensor<double, 1> temp_v { "Temp v", nvirt_ };
-
-        auto const[virt_mult, virt_inds] = get_product_table(1, order - 1, nvirt_);
+        auto const [virt_mult, virt_inds] = get_product_table(1, order - 1, nvirt_);
 
         size_t const num_I = OrbitString::number_of_strings(order, nocc_);
         size_t const num_At = OrbitString::number_of_strings(order - 1, nvirt_);
 
-        std::unique_ptr<DiskView<double, 2>> t_cache { nullptr };
-        std::unique_ptr<DiskView<double, 4>> out_cache { nullptr };
-        Dim < 2 > cache_pos;
-        Dim < 4 > out_cache_pos;
+        std::unique_ptr<DiskView<double, 2, 2>> t_cache{nullptr};
+        std::unique_ptr<DiskView<double, 4, 4>> out_cache{nullptr};
+        Dim<2> cache_pos;
+        Dim<4> out_cache_pos;
 
         for (size_t I = 0; I < num_I; I++) {
-            size_t view_I = I % block_size;
+            const size_t view_I = I % block_size;
             for (size_t At = 0; At < num_At; At++) {
                 temp_v.zero();
 
@@ -63,9 +69,9 @@ void GeneralCC::contract_Fab(diagram::triplet const &amps_spec, einsums::DiskTen
                     size_t view_D = D % block_size;
 
                     // Cache the T tensor.
-                    cache_view(&t_cache, &cache_pos, *tn_amps_[order - 2], Dim<2> { I, D });
+                    detail::cache_view(&t_cache, &cache_pos, *tn_amps_[order - 2], Dim<2>{D, I});
 
-                    auto const &t_tensor = t_cache->get();
+                    auto const& t_tensor = t_cache->get();
 
                     // Compute the element.
                     temp_v(B) = virt_mult(B, At) * t_tensor(D, I);
@@ -79,16 +85,16 @@ void GeneralCC::contract_Fab(diagram::triplet const &amps_spec, einsums::DiskTen
 
                     size_t const An_view = An % block_size;
 
-                    cache_view(&out_cache, &out_cache_pos, *out, Dim<4> { An, I, 0, 0 });
+                    detail::cache_view(&out_cache, &out_cache_pos, *out, Dim<4>{An, I, 0, 0});
 
-                    auto &out_tens = out_cache->get();
+                    auto& out_tens = out_cache->get();
 
-                    tensor_algebra::einsum(1.0, Indices { }, out_tens.data(An_view, I_view, 0, 0), static_cast<double>(virt_mult(Ao, At)),
-                            Indices { index::B }, temp_v, Indices { index::B }, (*F)(All, Ao));
-
+                    tensor_algebra::einsum(1.0, Indices{}, out_tens.data(An_view, view_I, 0, 0),
+                                           static_cast<double>(virt_mult(Ao, At)) / static_cast<double>(denominator),
+                                           Indices{index::B}, temp_v, Indices{index::B}, (*F)(All, Ao));
                 }
             }
         }
     }
 }
-}
+}  // namespace psi::general_cc

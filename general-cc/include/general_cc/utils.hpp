@@ -10,6 +10,7 @@
 
 #include <unordered_map>
 #include <tuple>
+#include <Einsums/Tensor.hpp>
 
 namespace psi::general_cc {
 
@@ -26,7 +27,7 @@ namespace detail {
  *  @return A unique value for the pair of inputs.
  */
 struct pair_hash {
-    size_t operator()(std::pair<unsigned short, unsigned short> const &key) const;
+    size_t operator()(std::pair<unsigned short, unsigned short> const& key) const;
 };
 
 using binomial_storage_type = std::unordered_map<std::pair<unsigned short, unsigned short>, size_t, pair_hash>;
@@ -38,8 +39,8 @@ using binomial_storage_type = std::unordered_map<std::pair<unsigned short, unsig
  *  dynamic programming implementation of the algorithm. It is provided for users to potentially
  *  allow for the reuse of a dynamic storage list to avoid reallocations. To call,
  */
-size_t binomial_coefficient_driver(unsigned short n, unsigned short k, binomial_storage_type *dynamic_list);
-}
+size_t binomial_coefficient_driver(unsigned short n, unsigned short k, binomial_storage_type* dynamic_list);
+}  // namespace detail
 
 inline size_t binomial_coefficient(unsigned short n, unsigned short k) {
     detail::binomial_storage_type dynamic_list;
@@ -71,12 +72,15 @@ constexpr size_t constexpr_binomial_coefficient(unsigned short n, unsigned short
     }
 
     if (new_k == 2) {
-        return ((size_t) n * ((size_t) n - 1)) / 2;
+        return ((size_t)n * ((size_t)n - 1)) / 2;
     }
 
     return constexpr_binomial_coefficient(n - 1, k) + constexpr_binomial_coefficient(n - 1, k - 1);
 }
 
-}
+void zero_tensor(einsums::DiskTensor<double, 2>* tensor);
+void zero_tensor(einsums::DiskTensor<double, 4>* tensor);
+
+}  // namespace psi::general_cc
 
 #endif /* GENERAL_CC_INCLUDE_GENERAL_CC_UTILS_HPP_ */

@@ -62,10 +62,11 @@ def run_general_cc(name, **kwargs):
     
     mp2_aux_basis = psi4.core.BasisSet.build(molecule, key="DF_BASIS_MP2", target=psi4.core.get_option("DFMP2", "DF_BASIS_MP2"),
                                          fitrole="RIFIT", other=psi4.core.get_global_option("BASIS"))
-    
-    psi4.core.timer_on("My RHF code")
-    
+
+
     ref_wfn = psi4.core.Wavefunction.build(molecule, psi4.core.get_global_option("BASIS"))
+    
+    _, ref_wfn = psi4.energy("hf", return_wfn = True)
     
     psi4.core.print_out("Setting basis sets...");
     
@@ -77,11 +78,12 @@ def run_general_cc(name, **kwargs):
 
     # Call the Psi4 plugin
     # Please note that setting the reference wavefunction in this way is ONLY for plugins
+    
+    psi4.core.timer_on("General-order CC")
     cgbriggs_wfn = psi4.core.plugin('general_cc.so', ref_wfn)
     
     psi4.set_variable("CURRENT ENERGY", cgbriggs_wfn.energy())
-    
-    psi4.core.timer_off("My RHF code")
+    psi4.core.timer_off("General-order CC")
 
     if kwargs.get('return_wfn', False):
         return cgbriggs_wfn.energy(), cgbriggs_wfn

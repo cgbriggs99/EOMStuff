@@ -42,10 +42,10 @@ import os
 import psi4
 plugdir = os.path.split(os.path.abspath(__file__))[0]
 
-try :
-    sofile = plugdir + '/../build/' + os.path.split(plugdir)[1] + '.so'
-    psi4.core.plugin_load(sofile)
-except Exception :
+sofile = plugdir + '/../build/' + os.path.split(plugdir)[1] + '.so'
+
+if not os.path.exists(sofile) :
     sofile = plugdir + '/' + os.path.split(plugdir)[1] + '.so'
-    psi4.core.plugin_load(sofile)
+    
+psi4.core.plugin_load(sofile)
 

@@ -11,8 +11,19 @@
 #include <stdexcept>
 
 namespace diagram {
-std::list<Diagram> compute_cc_residual(int residual, int max_excitation, bool skip_t1, bool canonical) {
+std::vector<std::list<Diagram>> ResidualBuilder::compute_method(int max_excitation, bool skip_t1, bool canonical) {
+    std::vector<std::list<Diagram>> out;
 
+    out.reserve(max_excitation + 1);
+
+    for (int i = 0; i < max_excitation + 1; i++) {
+        out.emplace_back(std::move(this->compute_residual(i, max_excitation, skip_t1, canonical)));
+    }
+
+    return out;
+}
+
+std::list<Diagram> CCBuilder::compute_residual(int residual, int max_excitation, bool skip_t1, bool canonical) {
     std::list<Diagram> out;
 
     if (residual == 0 && max_excitation == 0) {
@@ -20,8 +31,9 @@ std::list<Diagram> compute_cc_residual(int residual, int max_excitation, bool sk
     }
 
     if (residual < 0 || max_excitation < 1 || residual > max_excitation) {
-        throw std::runtime_error("Invalid choice for the residual and "
-                "the excitation level!");
+        throw std::runtime_error(
+            "Invalid choice for the residual and "
+            "the excitation level!");
     }
 
     detail::assign_Fab_terms(residual, max_excitation, &out, skip_t1);
@@ -57,10 +69,9 @@ std::list<Diagram> compute_cc_residual(int residual, int max_excitation, bool sk
     return out;
 }
 
-std::list<Diagram> compute_ccn_residual(int residual, int max_excitation, bool skip_t1, bool canonical) {
-
+std::list<Diagram> CCnBuilder::compute_residual(int residual, int max_excitation, bool skip_t1, bool canonical) {
     if (residual < max_excitation) {
-        return compute_cc_residual(residual, max_excitation, skip_t1, canonical);
+        return CCBuilder::compute_residual(residual, max_excitation, skip_t1, canonical);
     } else {
         std::list<Diagram> out;
 
@@ -104,9 +115,9 @@ std::list<Diagram> compute_ccn_residual(int residual, int max_excitation, bool s
     }
 }
 
-std::list<Diagram> compute_ccp_residual(int residual, int max_excitation, bool skip_t1, bool canonical) {
+std::list<Diagram> CCparenBuilder::compute_residual(int residual, int max_excitation, bool skip_t1, bool canonical) {
     if (residual < max_excitation) {
-        return compute_cc_residual(residual, max_excitation - 1, skip_t1, canonical);
+        return CCBuilder::compute_residual(residual, max_excitation - 1, skip_t1, canonical);
     } else {
         std::list<Diagram> out;
 
@@ -139,14 +150,15 @@ std::list<Diagram> compute_ccp_residual(int residual, int max_excitation, bool s
     }
 }
 
-std::list<Diagram> compute_lcc_residual(int residual, int max_excitation, bool skip_t1, bool canonical) {
+std::list<Diagram> LinCCBuilder::compute_residual(int residual, int max_excitation, bool skip_t1, bool canonical) {
     std::list<Diagram> out;
     if (residual == 0 && max_excitation == 0) {
         return out;
     }
     if (residual < 0 || max_excitation < 1 || residual > max_excitation) {
-        throw std::runtime_error("Invalid choice for the residual and "
-                "the excitation level!");
+        throw std::runtime_error(
+            "Invalid choice for the residual and "
+            "the excitation level!");
     }
 
     detail::assign_Fab_terms(residual, max_excitation, &out, skip_t1);
@@ -173,5 +185,4 @@ std::list<Diagram> compute_lcc_residual(int residual, int max_excitation, bool s
 
     return out;
 }
-}
-
+}  // namespace diagram
