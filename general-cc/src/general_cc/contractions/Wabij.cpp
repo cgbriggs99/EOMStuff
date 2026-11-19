@@ -46,7 +46,7 @@ void GeneralCC::contract_Wabij(DiskTensor<double, 4>* out) const {
             AB_tensors.emplace_back("AB tensor", nvirt_, nvirt_);
         }
 
-#pragma omp parallel for collapse(2)
+//#pragma omp parallel for collapse(2)
         for (size_t i = 0; i < nocc_; i++) {
             for (size_t j = 0; j < nocc_; j++) {
                 if (j < i) {

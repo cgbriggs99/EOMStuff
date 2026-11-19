@@ -65,49 +65,47 @@ void GeneralCC::contract_Waijk(diagram::triplet const& amps_spec, DiskTensor<dou
             F_list.emplace_back("F", num_J);
         }
 
-#pragma omp parallel for collapse(2)
+        // #pragma omp parallel for collapse(2)
         for (size_t at = 0; at < num_At; at++) {
-            for (size_t it = 0; it < num_It; it++) {
-                auto& F = F_list[omp_get_thread_num()];
-
-                if (std::get<0>(amps_spec) == 1) {
-                    for (size_t j = 0; j < num_J; j++) {
-                        if (L_mult(j, it) == 0) {
-                            continue;
-                        }
-
-                        F(j) = L_mult(j, it) * (*t1_amps_)(at, L_index(j, it));
-                    }
-                } else {
-                    auto tn_view = (*tn_amps_[std::get<0>(amps_spec) - 2])(at, All);
-                    auto& tn_tensor = tn_view.get();
-                    for (size_t j = 0; j < num_J; j++) {
-                        if (L_mult(j, it) == 0) {
-                            continue;
-                        }
-
-                        F(j) = L_mult(j, it) * tn_tensor(L_index(j, it));
-                    }
+            for (size_t ao = 0; ao < num_Ao; ao++) {
+                if (An_mult(ao, at) == 0) {
+                    continue;
                 }
+                auto out_view = (*out)(An_index(ao, at), All, All, All);
+                auto& out_tensor = out_view.get();
+                for (size_t it = 0; it < num_It; it++) {
+                    auto& F = F_list[omp_get_thread_num()];
 
-                for (size_t io = 0; io < num_Io; io++) {
-                    if (In_mult(io, it) == 0) {
-                        continue;
+                    if (std::get<0>(amps_spec) == 1) {
+                        for (size_t j = 0; j < num_J; j++) {
+                            if (L_mult(j, it) == 0) {
+                                continue;
+                            }
+
+                            F(j) = L_mult(j, it) * (*t1_amps_)(at, L_index(j, it));
+                        }
+                    } else {
+                        auto tn_view = (*tn_amps_[std::get<0>(amps_spec) - 2])(at, All);
+                        auto& tn_tensor = tn_view.get();
+                        for (size_t j = 0; j < num_J; j++) {
+                            if (L_mult(j, it) == 0) {
+                                continue;
+                            }
+
+                            F(j) = L_mult(j, it) * tn_tensor(L_index(j, it));
+                        }
                     }
 
-                    for (size_t ao = 0; ao < num_Ao; ao++) {
-                        if (An_mult(ao, at) == 0) {
+                    for (size_t io = 0; io < num_Io; io++) {
+                        if (In_mult(io, it) == 0) {
                             continue;
                         }
 
                         // Form W.
                         auto W_view = (*integral)(ao, io, All);
 
-                        auto out_view = (*out)(An_index(ao, at), In_index(io, it), All, All);
-                        auto& out_tensor = out_view.get();
-
                         tensor_algebra::einsum(
-                            1.0, Indices{}, out_tensor.data(0, 0),
+                            1.0, Indices{}, out_tensor.data(In_index(io, it), 0, 0),
                             static_cast<double>(An_mult(ao, at) * In_mult(io, it)) / static_cast<double>(denominator),
                             Indices{index::J}, W_view, Indices{index::J}, F);
                     }

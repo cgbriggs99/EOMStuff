@@ -32,42 +32,6 @@ double GeneralCC::compute_iteration_energy() const { return energy_contract(); }
 
 double GeneralCC::compute_correction_energy() const { return 0; }
 
-void GeneralCC::print_spin_adapted(einsums::DiskTensor<double, 2> const& t2) {
-    einsums::Tensor<double, 4> out{"Spin-adapted t2", nalpha(), nalpha(), navirt_, navirt_};
-
-    out.zero();
-
-    auto t2_view = t2(All, All);
-    auto& t2_tensor = t2_view.get();
-
-    for (int i = 0; i < out.dim(0); i++) {
-        for (int j = 0; j < out.dim(1); j++) {
-            for (int a = 0; a < out.dim(2); a++) {
-                for (int b = 0; b < out.dim(3); b++) {
-                    size_t same_ij = (i < j) ? (j * (j - 1)) / 2 + i : (i * (i - 1)) / 2 + j;
-                    size_t same_ab = (a < b) ? (b * (b - 1)) / 2 + a : (a * (a - 1)) / 2 + b;
-                    size_t diff_ij = ((j + nalpha()) * (j + nalpha() - 1)) / 2 + i;
-                    size_t diff_ji = ((i + nalpha()) * (i + nalpha() - 1)) / 2 + j;
-                    size_t diff_ab = ((b + navirt_) * (b + navirt_ - 1)) / 2 + a;
-                    double mult = 1.0;
-
-                    if (i > j) {
-                        mult = -mult;
-                    }
-                    if (a > b) {
-                        mult = -mult;
-                    }
-                    out(i, j, a, b) = (3 * mult * t2_tensor(same_ab, same_ij) + 4 * t2_tensor(diff_ab, diff_ij) +
-                                       2 * t2_tensor(diff_ab, diff_ji)) /
-                                      6;
-                }
-            }
-        }
-    }
-
-    fprintln(*outfile->stream(), out);
-}
-
 double GeneralCC::compute_energy() {
     double prev_energy = 0, energy = 0;
     int cycles = 0;
@@ -133,7 +97,6 @@ double GeneralCC::compute_energy() {
             log(3, "Contracting level %d residuals.\n", i + 1);
             zero_tensor(&(residuals[i]));
 
-            fprintln(*outfile->stream(), residuals[i](All, All).get());
             contract(residual_expressions_[i], &(residuals[i]), i + 1, i + 1, 0, 0);
         }
 
@@ -158,8 +121,6 @@ double GeneralCC::compute_energy() {
             log(3, "Updating t%d amplitudes.\n", i + 1);
             resolvent_contract(i + 1, tn_amps_[i - 1].get(), residuals[i]);
         }
-
-        print_spin_adapted(*tn_amps_[0]);
 
         log(3, "Calculating the energy for the current iteration.\n");
         // Update the energy. Does not depend on the T1-transformed integrals, so do this first.

@@ -40,13 +40,6 @@ void GeneralCC::contract_Wabcd(diagram::triplet const& amps_spec, DiskTensor<dou
         auto [An_mult, An_index] = get_product_table(2, At_inds, nvirt_);
         auto [CB_mult, CB_index] = get_product_table(C_inds, B_inds, nvirt_);
 
-        fprintln(*outfile->stream(), D_mult);
-        fprintln(*outfile->stream(), D_index);
-        fprintln(*outfile->stream(), An_mult);
-        fprintln(*outfile->stream(), An_index);
-        fprintln(*outfile->stream(), CB_mult);
-        fprintln(*outfile->stream(), CB_index);
-
         if (print_ >= 4) {
             outfile->Printf("Contraction parameters:\n");
             outfile->Printf("At_inds: %d\n", At_inds);

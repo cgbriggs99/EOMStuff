@@ -259,37 +259,30 @@ void GeneralCC::contract_interaction(diagram::triplet const& amps_spec, diagram:
             contract_Wabcd(amps_spec, out, denominator);
             break;
         case diagram::Wjkil:
-            return;
             log(4, "Contracting with <ij||kl>.\n");
             contract_Wijkl(amps_spec, out, denominator);
             break;
         case diagram::Wjaib:
-            return;
             log(4, "Contracting with <ia||jb>.\n");
             contract_Wiajb(amps_spec, out, denominator);
             break;
         case diagram::Wicab:
-            return;
             log(4, "Contracting with <ia||bc>.\n");
             contract_Wiabc(amps_spec, out, denominator);
             break;
         case diagram::Wijak:
-            return;
             log(4, "Contracting with <ij||ak>.\n");
             contract_Wijak(amps_spec, out, denominator);
             break;
         case diagram::Wacib:
-            return;
             log(4, "Contracting with <ab||ic>.\n");
             contract_Wabic(amps_spec, out, denominator);
             break;
         case diagram::Wajik:
-            return;
             log(4, "Contracting with <ai||jk>.\n");
             contract_Waijk(amps_spec, out, denominator);
             break;
         case diagram::Wijab:
-            return;
             log(4, "Contracting with <ij||ab>.\n");
             contract_Wijab(amps_spec, out, denominator);
             break;
@@ -435,7 +428,7 @@ void GeneralCC::contract_with_intermediate(diagram::triplet const& amps_spec,
         W_list.emplace_back("W", num_C, num_K, num_B, num_J);
     }
 
-#pragma omp parallel for collapse(2)
+    // #pragma omp parallel for collapse(2)
     for (size_t at = 0; at < num_At; at++) {
         for (size_t it = 0; it < num_It; it++) {
             auto& F = F_list[omp_get_thread_num()];
@@ -447,24 +440,6 @@ void GeneralCC::contract_with_intermediate(diagram::triplet const& amps_spec,
                     if (L_mult(j, it) == 0) {
                         continue;
                     }
-
-                    for (size_t b = 0; b < num_B; b++) {
-                        if (D_mult(b, at) == 0) {
-                            continue;
-                        }
-
-                        F(b, j) = L_mult(j, it) * D_mult(b, at) * (*t1_amps_)(D_index(b, at), L_index(j, it));
-                    }
-                }
-            } else {
-                for (size_t j = 0; j < num_J; j++) {
-                    if (L_mult(j, it) == 0) {
-                        continue;
-                    }
-
-                    auto tn_view = (*tn_amps_[std::get<0>(amps_spec) - 2])(All, L_index(j, it));
-                    auto& tn_tensor = tn_view.get();
-
                     const double scale = L_mult(j, it);
 
                     for (size_t b = 0; b < num_B; b++) {
@@ -472,7 +447,25 @@ void GeneralCC::contract_with_intermediate(diagram::triplet const& amps_spec,
                             continue;
                         }
 
-                        F(b, j) = scale * D_mult(b, at) * tn_tensor(D_index(b, at));
+                        F(b, j) = scale * D_mult(b, at) * (*t1_amps_)(D_index(b, at), L_index(j, it));
+                    }
+                }
+            } else {
+                for (size_t b = 0; b < num_B; b++) {
+                    if (D_mult(b, at) == 0) {
+                        continue;
+                    }
+
+                    const double scale = D_mult(b, at);
+                    auto tn_view = (*tn_amps_[std::get<0>(amps_spec) - 2])(D_index(b, at), All);
+                    auto& tn_tensor = tn_view.get();
+
+                    for (size_t j = 0; j < num_J; j++) {
+                        if (L_mult(j, it) == 0) {
+                            continue;
+                        }
+
+                        F(b, j) = L_mult(j, it) * scale * tn_tensor(L_index(j, it));
                     }
                 }
             }
@@ -491,15 +484,14 @@ void GeneralCC::contract_with_intermediate(diagram::triplet const& amps_spec,
                     W.zero();
                     auto W_view = intermediate(ao, io, All, All);
                     auto const& W_tensor = W_view.get();
-                    for (size_t j = 0; j < num_J; j++) {
-                        for (size_t b = 0; b < num_B; b++) {
-                            for (size_t k = 0; k < num_K; k++) {
-                                if (KJ_mult(k, j) == 0) {
+                    for (size_t c = 0; c < num_C; c++) {
+                        for (size_t k = 0; k < num_K; k++) {
+                            for (size_t b = 0; b < num_B; b++) {
+                                if (CB_mult(c, b) == 0) {
                                     continue;
                                 }
-
-                                for (size_t c = 0; c < num_C; c++) {
-                                    if (CB_mult(c, b) == 0) {
+                                for (size_t j = 0; j < num_J; j++) {
+                                    if (KJ_mult(k, j) == 0) {
                                         continue;
                                     }
 

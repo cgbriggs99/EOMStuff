@@ -84,7 +84,7 @@ void GeneralCC::contract_Wiabc(diagram::triplet const& amps_spec, DiskTensor<dou
             W_list.emplace_back("W", num_C, num_K, num_B, num_J);
         }
 
-#pragma omp parallel for collapse(2)
+//#pragma omp parallel for collapse(2)
         for (size_t at = 0; at < num_At; at++) {
             for (size_t it = 0; it < num_It; it++) {
                 auto& F = F_list[omp_get_thread_num()];

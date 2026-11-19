@@ -61,8 +61,7 @@ void GeneralCC::contract_Wijab(diagram::triplet const& amps_spec, DiskTensor<dou
             outfile->Printf("num_J:   %zu\n", num_J);
             outfile->Printf("num_C:   %zu\n", num_C);
             outfile->Printf("num_K:   %zu\n", num_K);
-            outfile->Printf("Integral dims: (%zu, %zu, %zu, %zu)\n", integral->dim(0), integral->dim(1),
-                            integral->dim(2), integral->dim(3));
+            outfile->Printf("Integral dims: (%zu, %zu)\n", integral->dim(0), integral->dim(1));
             outfile->Printf("Output dims: (%zu, %zu, %zu, %zu)\n", out->dim(0), out->dim(1), out->dim(2), out->dim(3));
             outfile->Printf("Triplet: (%d, %d, %d)\n", std::get<0>(amps_spec), std::get<1>(amps_spec),
                             std::get<2>(amps_spec));
@@ -73,6 +72,15 @@ void GeneralCC::contract_Wijab(diagram::triplet const& amps_spec, DiskTensor<dou
         auto [D_mult, D_index] = get_product_table(B_inds, At_inds, nvirt_);
         auto [KJ_mult, KJ_index] = get_product_table(K_inds, J_inds, nocc_);
         auto [CB_mult, CB_index] = get_product_table(C_inds, B_inds, nvirt_);
+
+        fprintln(*outfile->stream(), L_mult);
+        fprintln(*outfile->stream(), L_index);
+        fprintln(*outfile->stream(), D_mult);
+        fprintln(*outfile->stream(), D_index);
+        fprintln(*outfile->stream(), KJ_mult);
+        fprintln(*outfile->stream(), KJ_index);
+        fprintln(*outfile->stream(), CB_mult);
+        fprintln(*outfile->stream(), CB_index);
 
         std::vector<Tensor<double, 2>> F_list;
         std::vector<Tensor<double, 4>> W_list;
@@ -85,56 +93,58 @@ void GeneralCC::contract_Wijab(diagram::triplet const& amps_spec, DiskTensor<dou
             W_list.emplace_back("W", num_C, num_K, num_B, num_J);
         }
 
-#pragma omp parallel for collapse(2)
+        // #pragma omp parallel for collapse(2)
         for (size_t at = 0; at < num_At; at++) {
             for (size_t it = 0; it < num_It; it++) {
                 auto& F = F_list[omp_get_thread_num()];
                 auto& W = W_list[omp_get_thread_num()];
 
                 if (std::get<0>(amps_spec) == 1) {
-                    for (size_t j = 0; j < num_J; j++) {
-                        if (L_mult(j, it) == 0) {
+                    for (size_t b = 0; b < num_B; b++) {
+                        if (D_mult(b, at) == 0) {
                             continue;
                         }
+                        const double scale = D_mult(b, at);
+                        const auto d = D_index(b, at);
 
-                        for (size_t b = 0; b < num_B; b++) {
-                            if (D_mult(b, at) == 0) {
+                        for (size_t j = 0; j < num_J; j++) {
+                            if (L_mult(j, it) == 0) {
                                 continue;
                             }
 
-                            F(b, j) = L_mult(j, it) * D_mult(b, at) * (*t1_amps_)(D_index(b, at), L_index(j, it));
+                            F(b, j) = L_mult(j, it) * scale * (*t1_amps_)(d, L_index(j, it));
                         }
                     }
                 } else {
-                    for (size_t j = 0; j < num_J; j++) {
-                        if (L_mult(j, it) == 0) {
+                    for (size_t b = 0; b < num_B; b++) {
+                        if (D_mult(b, at) == 0) {
                             continue;
                         }
+                        auto tn_view = (*tn_amps_[std::get<0>(amps_spec) - 2])(D_index(b, at), All);
+                        auto const& tn_tensor = tn_view.get();
 
-                        auto tn_view = (*tn_amps_[std::get<0>(amps_spec) - 2])(All, L_index(j, it));
-                        auto& tn_tensor = tn_view.get();
+                        const double scale = D_mult(b, at);
 
-                        for (size_t b = 0; b < num_B; b++) {
-                            if (D_mult(b, at) == 0) {
+                        for (size_t j = 0; j < num_J; j++) {
+                            if (L_mult(j, it) == 0) {
                                 continue;
                             }
 
-                            F(b, j) = L_mult(j, it) * D_mult(b, at) * tn_tensor(D_index(b, at));
+                            F(b, j) = L_mult(j, it) * scale * tn_tensor(L_index(j, it));
                         }
                     }
                 }
 
                 // Form W.
                 W.zero();
-                for (size_t j = 0; j < num_J; j++) {
-                    for (size_t b = 0; b < num_B; b++) {
-                        for (size_t k = 0; k < num_K; k++) {
-                            if (KJ_mult(k, j) == 0) {
+                for (size_t c = 0; c < num_C; c++) {
+                    for (size_t k = 0; k < num_K; k++) {
+                        for (size_t b = 0; b < num_B; b++) {
+                            if (CB_mult(c, b) == 0) {
                                 continue;
                             }
-
-                            for (size_t c = 0; c < num_C; c++) {
-                                if (CB_mult(c, b) == 0) {
+                            for (size_t j = 0; j < num_J; j++) {
+                                if (KJ_mult(k, j) == 0) {
                                     continue;
                                 }
 

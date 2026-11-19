@@ -354,8 +354,6 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
                 }
             }
         }
-
-        fprintln(*outfile->stream(), *integrals_.full->W_ab_x_cd_x);
         psi::timer_off("Transforming <ab||cd>.");
 
         psi::timer_on("Transforming <ij||kl>.");
@@ -534,32 +532,32 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
                             if (spin_a == spin_c && spin_b == spin_i) {
                                 if (spin_a && spin_b) {
-                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) -=
+                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
                                         TEI_aa_abci->operator()(a, b, c, i);
                                 } else if (spin_a) {
-                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) -=
+                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
                                         TEI_ab_abci->operator()(a, b - navirt_, c, i - nalpha());
                                 } else if (spin_b) {
-                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) -=
+                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
                                         TEI_ba_abci->operator()(a - navirt_, b, c - navirt_, i);
                                 } else {
-                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) -=
+                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
                                         TEI_bb_abci->operator()(a - navirt_, b - navirt_, c - navirt_, i - nalpha());
                                 }
                             }
 
                             if (spin_a == spin_i && spin_b == spin_c) {
                                 if (spin_a && spin_b) {
-                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
+                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) -=
                                         TEI_aa_abci->operator()(b, a, c, i);
                                 } else if (spin_a) {
-                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
+                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) -=
                                         TEI_ba_abci->operator()(b - navirt_, a, c - navirt_, i);
                                 } else if (spin_b) {
-                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
+                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) -=
                                         TEI_ab_abci->operator()(b, a - navirt_, c, i - nalpha());
                                 } else {
-                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
+                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) -=
                                         TEI_bb_abci->operator()(b - navirt_, a - navirt_, c - navirt_, i - nalpha());
                                 }
                             }
@@ -608,32 +606,32 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
                             if (spin_i == spin_j && spin_a == spin_k) {
                                 if (spin_i && spin_a) {
-                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) -=
+                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) +=
                                         TEI_aa_iajk->operator()(i, a, j, k);
                                 } else if (spin_i) {
-                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) -=
+                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) +=
                                         TEI_ab_iajk->operator()(i, a - navirt_, j, k - nalpha());
                                 } else if (spin_a) {
-                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) -=
+                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) +=
                                         TEI_ba_iajk->operator()(i - nalpha(), a, j - nalpha(), k);
                                 } else {
-                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) -=
+                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) +=
                                         TEI_bb_iajk->operator()(i - nalpha(), a - navirt_, j - nalpha(), k - nalpha());
                                 }
                             }
 
                             if (spin_i == spin_k && spin_a == spin_j) {
                                 if (spin_i && spin_a) {
-                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) +=
+                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) -=
                                         TEI_aa_iajk->operator()(i, a, k, j);
                                 } else if (spin_i) {
-                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) +=
+                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) -=
                                         TEI_ab_iajk->operator()(i, a - navirt_, k, j - nalpha());
                                 } else if (spin_a) {
-                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) +=
+                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) -=
                                         TEI_ba_iajk->operator()(i - nalpha(), a, k - nalpha(), j);
                                 } else {
-                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) +=
+                                    integrals_.full->W_a_jk_x_i->operator()(a, jk_ind, i) -=
                                         TEI_bb_iajk->operator()(i - nalpha(), a - navirt_, k - nalpha(), j - nalpha());
                                 }
                             }
@@ -681,32 +679,32 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
                             if (spin_a == spin_b && spin_i == spin_c) {
                                 if (spin_a && spin_i) {
-                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) -=
+                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) +=
                                         TEI_aa_aibc->operator()(a, i, b, c);
                                 } else if (spin_a) {
-                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) -=
+                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) +=
                                         TEI_ab_aibc->operator()(a, i - nalpha(), b, c - navirt_);
                                 } else if (spin_i) {
-                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) -=
+                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) +=
                                         TEI_ba_aibc->operator()(a - navirt_, i, b - navirt_, c);
                                 } else {
-                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) -=
+                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) +=
                                         TEI_bb_aibc->operator()(a - navirt_, i - nalpha(), b - navirt_, c - navirt_);
                                 }
                             }
 
                             if (spin_a == spin_c && spin_i == spin_b) {
                                 if (spin_a && spin_i) {
-                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) +=
+                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) -=
                                         TEI_aa_aibc->operator()(a, i, c, b);
                                 } else if (spin_a) {
-                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) +=
+                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) -=
                                         TEI_ab_aibc->operator()(a, i - nalpha(), c, b - navirt_);
                                 } else if (spin_i) {
-                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) +=
+                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) -=
                                         TEI_ba_aibc->operator()(a - navirt_, i, c - navirt_, b);
                                 } else {
-                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) +=
+                                    integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) -=
                                         TEI_bb_aibc->operator()(a - navirt_, i - nalpha(), c - navirt_, b - navirt_);
                                 }
                             }
@@ -754,32 +752,32 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
                             if (spin_i == spin_k && spin_j == spin_a) {
                                 if (spin_i && spin_j) {
-                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) -=
+                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) +=
                                         TEI_aa_ijka->operator()(i, j, k, a);
                                 } else if (spin_i) {
-                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) -=
+                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) +=
                                         TEI_ab_ijka->operator()(i, j - nalpha(), k, a - navirt_);
                                 } else if (spin_j) {
-                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) -=
+                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) +=
                                         TEI_ba_ijka->operator()(i - nalpha(), j, k - nalpha(), a);
                                 } else {
-                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) -=
+                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) +=
                                         TEI_bb_ijka->operator()(i - nalpha(), j - nalpha(), k - nalpha(), a - navirt_);
                                 }
                             }
 
                             if (spin_i == spin_a && spin_j == spin_k) {
                                 if (spin_i && spin_j) {
-                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) +=
+                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) -=
                                         TEI_aa_ijka->operator()(j, i, k, a);
                                 } else if (spin_i) {
-                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) +=
+                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) -=
                                         TEI_ba_ijka->operator()(j - nalpha(), i, k - nalpha(), a);
                                 } else if (spin_j) {
-                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) +=
+                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) -=
                                         TEI_ab_ijka->operator()(j, i - nalpha(), k, a - navirt_);
                                 } else {
-                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) +=
+                                    integrals_.full->W_x_k_a_ij->operator()(k, a, ij_ind) -=
                                         TEI_bb_ijka->operator()(j - nalpha(), i - nalpha(), k - nalpha(), a - navirt_);
                                 }
                             }

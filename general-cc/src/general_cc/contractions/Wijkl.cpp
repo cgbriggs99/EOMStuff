@@ -48,8 +48,7 @@ void GeneralCC::contract_Wijkl(diagram::triplet const& amps_spec, DiskTensor<dou
             outfile->Printf("num_J:   %zu\n", num_J);
             outfile->Printf("num_C:   %zu\n", 1);
             outfile->Printf("num_K:   %zu\n", num_K);
-            outfile->Printf("Integral dims: (%zu, %zu, %zu, %zu)\n", integral->dim(0), integral->dim(1),
-                            integral->dim(2), integral->dim(3));
+            outfile->Printf("Integral dims: (%zu, %zu)\n", integral->dim(0), integral->dim(1));
             outfile->Printf("Output dims: (%zu, %zu, %zu, %zu)\n", out->dim(0), out->dim(1), out->dim(2), out->dim(3));
             outfile->Printf("Triplet: (%d, %d, %d)\n", std::get<0>(amps_spec), std::get<1>(amps_spec),
                             std::get<2>(amps_spec));
@@ -71,7 +70,7 @@ void GeneralCC::contract_Wijkl(diagram::triplet const& amps_spec, DiskTensor<dou
             W_list.emplace_back("W", num_K, num_J);
         }
 
-#pragma omp parallel for collapse(2)
+        // #pragma omp parallel for collapse(2)
         for (size_t it = 0; it < num_It; it++) {
             for (size_t at = 0; at < num_At; at++) {
                 auto& F = F_list[omp_get_thread_num()];
@@ -106,8 +105,8 @@ void GeneralCC::contract_Wijkl(diagram::triplet const& amps_spec, DiskTensor<dou
                     // Form W.
                     W.zero();
                     auto W_view = (*integral)(io, All);
-                    for (size_t j = 0; j < num_J; j++) {
-                        for (size_t k = 0; k < num_K; k++) {
+                    for (size_t k = 0; k < num_K; k++) {
+                        for (size_t j = 0; j < num_J; j++) {
                             if (KJ_mult(k, j) == 0) {
                                 continue;
                             }
