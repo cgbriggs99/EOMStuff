@@ -38,16 +38,12 @@ double GeneralCC::compute_energy() {
 
     std::vector<einsums::DiskTensor<double, 4>> residuals;
 
-    {
-        detail::binomial_storage_type dynamic_data;
+    residuals.emplace_back(temp_file_, "/residuals/t1", nvirt_, nocc_, 1, 1);
 
-        residuals.emplace_back(temp_file_, "/residuals/t1", nvirt_, nocc_, 1, 1);
-
-        for (size_t i = 0; i < tn_files_.size(); i++) {
-            size_t num_It = binomial_coefficient_driver(nocc_, i + 2, &dynamic_data);
-            size_t num_At = binomial_coefficient_driver(nvirt_, i + 2, &dynamic_data);
-            residuals.emplace_back(tn_files_[i], "/residuals/residual", num_At, num_It, 1, 1);
-        }
+    for (size_t i = 0; i < tn_files_.size(); i++) {
+        size_t num_It = binomial_coefficient(nocc_, i + 2);
+        size_t num_At = binomial_coefficient(nvirt_, i + 2);
+        residuals.emplace_back(tn_files_[i], "/residuals/residual", num_At, num_It, 1, 1);
     }
 
     std::shared_ptr<DIISMethod<einsums::Tensor<double, 2>>> diis_t1{nullptr}, diis_t2{nullptr};
@@ -108,8 +104,8 @@ double GeneralCC::compute_energy() {
         if (t1_amps_) {
             log(3, "Updating t1 amplitudes\n");
 #pragma omp parallel for collapse(2)
-            for (size_t i = 0; i < nocc_; i++) {
-                for (size_t a = 0; a < nvirt_; a++) {
+            for (size_t a = 0; a < nvirt_; a++) {
+                for (size_t i = 0; i < nocc_; i++) {
                     (*t1_amps_)(a, i) =
                         residual_t1_tensor(a, i) / (mo_energies_o_->subscript(i) - mo_energies_v_->subscript(a));
                 }
@@ -158,6 +154,8 @@ double GeneralCC::compute_energy() {
 
         cycles++;
     } while (cycles < max_iter_ && std::abs(energy - prev_energy) > e_conv_);
+
+    print_t_amps();
 
     if (std::abs(energy - prev_energy) > e_conv_) {
         throw std::runtime_error("General CC iterations did not converge!");

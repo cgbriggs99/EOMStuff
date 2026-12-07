@@ -119,7 +119,24 @@ Based on the work of K\'allay and Surj\'an, the following in table~\ref{diagrams
     000 & 000 & 000 & 000 & 12 & $n = 2$\\
   \caption{All possible diagram specifications for standard coupled-cluster. Here, $n$ is the order of the residual, with $n = 0$ giving the variational energy, $n = 1$ giving the singles residual, and so on.}
   \label{diagrams}
-\end{longtable}
+  \end{longtable}
+
+  \subsection{Diagram Prefactors}
+
+  For each diagram, check the triples. For each pair of equivalent triples, the diagram will take on a prefactor of $\frac{1}{2}$. This is equivalent to the usual equivalent vertices rule. There is no equivalent internal line rule, since that rule is there to handle permutational symmetry, which doesn't matter when you restrict your indices to be monotonically increasing or decreasing. For the sign of the diagram, we need to use Wick's theorem. Suppose $a_{P}$ is a bundle of normal-ordered annihilation operators corresponding to some set of indices, and a similar definition for the creation operators. We can set up the fully generalized operator string as follows.
+  
+  \resizebox{\textwidth}{!}{$W_{J_4\cdot J_3 \cdot J_2 \cdot J_1, I_o}^{B_4\cdot B_3\cdot B_2\cdot B_1, A_o}~t_{J_1\cdot I_1}^{B_1\cdot A_1}~t_{J_2\cdot I_2}^{B_2\cdot A_2}~ t_{J_3\cdot I_3}^{B_3\cdot A_3}~t_{J_4\cdot I_4}^{B_4\cdot A_4}\left<\left|:a_{I_o}^\dagger a_{I_4}^\dagger a_{I_3}^\dagger a_{I_2}^\dagger a_{I_1}^\dagger a_{A_1}a_{A_2}a_{A_3}a_{A_4}a_{A_o}::a_{J_1}^\dagger a_{J_2}^\dagger a_{J_3}^\dagger a_{J_4}^\dagger a_{A_o}^\dagger a_{B_4} a_{B_3} a_{B_2} a_{B_1} a_{I_o}:: a_{B_4}^\dagger a_{A_4}^\dagger a_{I_4}a_{J_4}::a_{B_3}^\dagger a_{A_3}^\dagger a_{I_3}a_{J_3}::a_{B_2}^\dagger a_{A_2}^\dagger a_{I_2}a_{J_2}::a_{B_1}^\dagger a_{A_1}^\dagger a_{I_1}a_{J_1}:\right|\right>$}
+  
+  For each diagram, $I_o$ and $A_o$ are the number of external hole and particle lines respectively. Then for each triple, we can define the following quantities: $I_n = \mu_1 - \mu_2 + \mu_3$, $A_n = \mu_1 - \mu_3$, $J_n = \mu_2 - \mu_3$, and $B_n = \mu_3$, which are the number of external hole lines, external particle lines, internal hole lines, and internal particle lines respectively. Using Wick's theorem gives the following.
+
+  \begin{multline}
+    \pi = \sum_{n = 1}^{4} \sum_{m = 1}^{n - 1} \left[I_n\left(I_m + A_m + B_m + J_m\right)
+      + A_n\left(J_m + B_m\right) + \left(J_n + B_n\right) B_m\right] \\
+    + \sum_{n = 1}^4\left(I_n + A_n\right) J_n + I_o\sum_{n = 1}^{4} \left(I_n + A_n + J_n + B_n\right)
+    + A_o\sum_{n=1}^4 J_n
+  \end{multline}
+
+  The diagram will then pick up a prefactor of $(-1)^\pi$.
 
 \section{General Order CCn}
 

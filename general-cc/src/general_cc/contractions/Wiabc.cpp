@@ -59,8 +59,7 @@ void GeneralCC::contract_Wiabc(diagram::triplet const& amps_spec, DiskTensor<dou
             outfile->Printf("num_J:   %zu\n", num_J);
             outfile->Printf("num_C:   %zu\n", num_C);
             outfile->Printf("num_K:   %zu\n", num_K);
-            outfile->Printf("Integral dims: (%zu, %zu, %zu, %zu)\n", integral->dim(0), integral->dim(1),
-                            integral->dim(2), integral->dim(3));
+            outfile->Printf("Integral dims: (%zu, %zu, %zu)\n", integral->dim(0), integral->dim(1), integral->dim(2));
             outfile->Printf("Output dims: (%zu, %zu, %zu, %zu)\n", out->dim(0), out->dim(1), out->dim(2), out->dim(3));
             outfile->Printf("Triplet: (%d, %d, %d)\n", std::get<0>(amps_spec), std::get<1>(amps_spec),
                             std::get<2>(amps_spec));
@@ -84,11 +83,13 @@ void GeneralCC::contract_Wiabc(diagram::triplet const& amps_spec, DiskTensor<dou
             W_list.emplace_back("W", num_C, num_K, num_B, num_J);
         }
 
-//#pragma omp parallel for collapse(2)
+        // #pragma omp parallel for collapse(2)
         for (size_t at = 0; at < num_At; at++) {
             for (size_t it = 0; it < num_It; it++) {
                 auto& F = F_list[omp_get_thread_num()];
                 auto& W = W_list[omp_get_thread_num()];
+
+                F.zero();
 
                 if (std::get<0>(amps_spec) == 1) {
                     for (size_t j = 0; j < num_J; j++) {
@@ -154,7 +155,7 @@ void GeneralCC::contract_Wiabc(diagram::triplet const& amps_spec, DiskTensor<dou
                     auto& out_tensor = out_view.get();
 
                     tensor_algebra::einsum(1.0, Indices{index::C, index::K}, &out_tensor,
-                                           static_cast<double>(An_mult(ao, at)) / static_cast<double>(denominator),
+                                           -static_cast<double>(An_mult(ao, at)) / static_cast<double>(denominator),
                                            Indices{index::C, index::K, index::B, index::J}, W,
                                            Indices{index::B, index::J}, F);
                 }

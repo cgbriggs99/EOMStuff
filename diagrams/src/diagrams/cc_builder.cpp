@@ -52,11 +52,11 @@ std::list<Diagram> CCBuilder::compute_residual(int residual, int max_excitation,
 
     detail::assign_Wiabc_terms(residual, max_excitation, &out, skip_t1);
 
-    detail::assign_Wijak_terms(residual, max_excitation, &out, skip_t1);
+    detail::assign_Wijka_terms(residual, max_excitation, &out, skip_t1);
 
     detail::assign_Wabic_terms(residual, max_excitation, &out, skip_t1);
 
-    detail::assign_Waijk_terms(residual, max_excitation, &out, skip_t1);
+    detail::assign_Wiajk_terms(residual, max_excitation, &out, skip_t1);
 
     detail::assign_Wijab_terms(residual, max_excitation, &out, skip_t1);
 
@@ -97,11 +97,11 @@ std::list<Diagram> CCnBuilder::compute_residual(int residual, int max_excitation
 
         detail::assign_Wiabc_terms(residual, max_excitation - 2, &out, skip_t1, max_excitation - 1, 0);
 
-        detail::assign_Wijak_terms(residual, max_excitation - 2, &out, skip_t1, max_excitation - 1, 0);
+        detail::assign_Wijka_terms(residual, max_excitation - 2, &out, skip_t1, max_excitation - 1, 0);
 
         detail::assign_Wabic_terms(residual, max_excitation - 1, &out, skip_t1, max_excitation - 1, 0);
 
-        detail::assign_Waijk_terms(residual, max_excitation - 1, &out, skip_t1, max_excitation - 1, 0);
+        detail::assign_Wiajk_terms(residual, max_excitation - 1, &out, skip_t1, max_excitation - 1, 0);
 
         detail::assign_Wijab_terms(residual, max_excitation - 1, &out, skip_t1, max_excitation - 1, 0);
 
@@ -132,11 +132,11 @@ std::list<Diagram> CCparenBuilder::compute_residual(int residual, int max_excita
 
         detail::assign_Wiabc_terms(residual, max_excitation - 2, &out, skip_t1, max_excitation - 1, 2);
 
-        detail::assign_Wijak_terms(residual, max_excitation - 2, &out, skip_t1, max_excitation - 1, 2);
+        detail::assign_Wijka_terms(residual, max_excitation - 2, &out, skip_t1, max_excitation - 1, 2);
 
         detail::assign_Wabic_terms(residual, max_excitation - 1, &out, skip_t1, max_excitation - 1, 2);
 
-        detail::assign_Waijk_terms(residual, max_excitation - 1, &out, skip_t1, max_excitation - 1, 2);
+        detail::assign_Wiajk_terms(residual, max_excitation - 1, &out, skip_t1, max_excitation - 1, 2);
 
         detail::assign_Wijab_terms(residual, max_excitation - 1, &out, skip_t1, max_excitation - 1, 2);
 
@@ -172,9 +172,9 @@ std::list<Diagram> LinCCBuilder::compute_residual(int residual, int max_excitati
     detail::assign_Wijkl_t_terms(residual, max_excitation, &out, skip_t1);
     detail::assign_Waijb_t_terms(residual, max_excitation, &out, skip_t1);
     detail::assign_Wiabc_t_terms(residual, max_excitation, &out, skip_t1);
-    detail::assign_Wijak_t_terms(residual, max_excitation, &out, skip_t1);
+    detail::assign_Wijka_t_terms(residual, max_excitation, &out, skip_t1);
     detail::assign_Wabic_terms(residual, max_excitation, &out, skip_t1);
-    detail::assign_Waijk_terms(residual, max_excitation, &out, skip_t1);
+    detail::assign_Wiajk_terms(residual, max_excitation, &out, skip_t1);
     detail::assign_Wijab_t_terms(residual, max_excitation, &out, skip_t1);
 
     if (!canonical) {

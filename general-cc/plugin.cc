@@ -60,6 +60,8 @@ extern "C" PSI_API int read_options(std::string name, Options& options) {
         options.add_bool("DIIS_T1", true);
 
         options.add_bool("DIIS_T2", true);
+        
+        options.add_int("NUM_AMPS_PRINT", 10);
     }
 
     return true;

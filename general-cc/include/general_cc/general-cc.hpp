@@ -48,11 +48,11 @@ struct PSI_API FullIntegrals {
     // W_ab_x_cd_x = <ab||cd> t1
     // W_x_kl_x_ij = <ij||kl> t1
     // W_x_x_ab_ij = <ij||ab> t1
-    // W_ab_i_c_x = <ab||ci>
+    // W_ab_i_c_x = <ab||ic>
     // W_a_jk_x_i = <ia||jk>
-    // W_a_x_bc_i = <ai||bc> t1
-    // W_x_k_a_ij = <ij||ka> t1
-    // W_a_j_b_i = <ai||jb> t1
+    // W_a_x_bc_i = <ia||bc> t1
+    // W_x_k_a_ij = <ij||ak> t1
+    // W_a_j_b_i = <ia||jb> t1
 
     // Indices as given are sorted for optimality, not correspondence to the theory.
 };
@@ -116,11 +116,11 @@ class PSI_API GeneralCC : public Wavefunction {
 
     void contract_Wiabc(diagram::triplet const& amps_spec, einsums::DiskTensor<double, 4>* out, int denominator) const;
 
-    void contract_Wijak(diagram::triplet const& amps_spec, einsums::DiskTensor<double, 4>* out, int denominator) const;
+    void contract_Wijka(diagram::triplet const& amps_spec, einsums::DiskTensor<double, 4>* out, int denominator) const;
 
     void contract_Wabic(diagram::triplet const& amps_spec, einsums::DiskTensor<double, 4>* out, int denominator) const;
 
-    void contract_Waijk(diagram::triplet const& amps_spec, einsums::DiskTensor<double, 4>* out, int denominator) const;
+    void contract_Wiajk(diagram::triplet const& amps_spec, einsums::DiskTensor<double, 4>* out, int denominator) const;
 
     void contract_Wijab(diagram::triplet const& amps_spec, einsums::DiskTensor<double, 4>* out, int denominator) const;
 
@@ -154,6 +154,8 @@ class PSI_API GeneralCC : public Wavefunction {
 
     double d2_diagnostic() const;
 
+    void print_t_amps() const;
+
     void print_spin_adapted(einsums::DiskTensor<double, 2> const& t2);
 
     diagram::Theory theory_;
@@ -185,7 +187,7 @@ class PSI_API GeneralCC : public Wavefunction {
     mutable std::vector<std::shared_ptr<einsums::DiskTensor<double, 2>>>
         tn_amps_;  // It's rank2 since we index it with strings.
 
-    int nocc_, nvirt_, navirt_, nbvirt_, max_iter_, diis_vectors_{8};
+    int nocc_, nvirt_, navirt_, nbvirt_, max_iter_, diis_vectors_{8}, amps_print_;
 
     double cc_energy_, e_conv_;
 

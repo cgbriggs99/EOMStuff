@@ -12,7 +12,7 @@ using namespace einsums;
 
 namespace psi::general_cc {
 
-void GeneralCC::contract_Wijak(diagram::triplet const& amps_spec, DiskTensor<double, 4>* out, int denominator) const {
+void GeneralCC::contract_Wijka(diagram::triplet const& amps_spec, DiskTensor<double, 4>* out, int denominator) const {
     if (integral_type_ == FULL) {
         std::shared_ptr<Tensor<double, 3>> integral;
 
@@ -60,8 +60,7 @@ void GeneralCC::contract_Wijak(diagram::triplet const& amps_spec, DiskTensor<dou
             outfile->Printf("num_J:   %zu\n", num_J);
             outfile->Printf("num_C:   %zu\n", num_C);
             outfile->Printf("num_K:   %zu\n", num_K);
-            outfile->Printf("Integral dims: (%zu, %zu, %zu, %zu)\n", integral->dim(0), integral->dim(1),
-                            integral->dim(2), integral->dim(3));
+            outfile->Printf("Integral dims: (%zu, %zu, %zu)\n", integral->dim(0), integral->dim(1), integral->dim(2));
             outfile->Printf("Output dims: (%zu, %zu, %zu, %zu)\n", out->dim(0), out->dim(1), out->dim(2), out->dim(3));
             outfile->Printf("Triplet: (%d, %d, %d)\n", std::get<0>(amps_spec), std::get<1>(amps_spec),
                             std::get<2>(amps_spec));
@@ -90,6 +89,8 @@ void GeneralCC::contract_Wijak(diagram::triplet const& amps_spec, DiskTensor<dou
             for (size_t it = 0; it < num_It; it++) {
                 auto& F = F_list[omp_get_thread_num()];
                 auto& W = W_list[omp_get_thread_num()];
+
+                F.zero();
 
                 if (std::get<0>(amps_spec) == 1) {
                     for (size_t j = 0; j < num_J; j++) {

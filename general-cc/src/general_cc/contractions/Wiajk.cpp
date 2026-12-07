@@ -12,7 +12,7 @@ using namespace einsums;
 
 namespace psi::general_cc {
 
-void GeneralCC::contract_Waijk(diagram::triplet const& amps_spec, DiskTensor<double, 4>* out, int denominator) const {
+void GeneralCC::contract_Wiajk(diagram::triplet const& amps_spec, DiskTensor<double, 4>* out, int denominator) const {
     if (integral_type_ == FULL) {
         std::shared_ptr<Tensor<double, 3>> integral;
 
@@ -75,6 +75,8 @@ void GeneralCC::contract_Waijk(diagram::triplet const& amps_spec, DiskTensor<dou
                 auto& out_tensor = out_view.get();
                 for (size_t it = 0; it < num_It; it++) {
                     auto& F = F_list[omp_get_thread_num()];
+
+                    F.zero();
 
                     if (std::get<0>(amps_spec) == 1) {
                         for (size_t j = 0; j < num_J; j++) {

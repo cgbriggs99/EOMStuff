@@ -77,6 +77,8 @@ void GeneralCC::contract_Wabic(diagram::triplet const& amps_spec, DiskTensor<dou
                 for (size_t it = 0; it < num_It; it++) {
                     auto& F = F_list[omp_get_thread_num()];
 
+                    F.zero();
+
                     if (std::get<0>(amps_spec) == 1) {
                         for (size_t b = 0; b < num_B; b++) {
                             if (D_mult(b, at) == 0) {

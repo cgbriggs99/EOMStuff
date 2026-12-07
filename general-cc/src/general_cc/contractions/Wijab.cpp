@@ -73,14 +73,16 @@ void GeneralCC::contract_Wijab(diagram::triplet const& amps_spec, DiskTensor<dou
         auto [KJ_mult, KJ_index] = get_product_table(K_inds, J_inds, nocc_);
         auto [CB_mult, CB_index] = get_product_table(C_inds, B_inds, nvirt_);
 
-        fprintln(*outfile->stream(), L_mult);
-        fprintln(*outfile->stream(), L_index);
-        fprintln(*outfile->stream(), D_mult);
-        fprintln(*outfile->stream(), D_index);
-        fprintln(*outfile->stream(), KJ_mult);
-        fprintln(*outfile->stream(), KJ_index);
-        fprintln(*outfile->stream(), CB_mult);
-        fprintln(*outfile->stream(), CB_index);
+        if (print_ >= 4) {
+            fprintln(*outfile->stream(), L_mult);
+            fprintln(*outfile->stream(), L_index);
+            fprintln(*outfile->stream(), D_mult);
+            fprintln(*outfile->stream(), D_index);
+            fprintln(*outfile->stream(), KJ_mult);
+            fprintln(*outfile->stream(), KJ_index);
+            fprintln(*outfile->stream(), CB_mult);
+            fprintln(*outfile->stream(), CB_index);
+        }
 
         std::vector<Tensor<double, 2>> F_list;
         std::vector<Tensor<double, 4>> W_list;
@@ -98,6 +100,8 @@ void GeneralCC::contract_Wijab(diagram::triplet const& amps_spec, DiskTensor<dou
             for (size_t it = 0; it < num_It; it++) {
                 auto& F = F_list[omp_get_thread_num()];
                 auto& W = W_list[omp_get_thread_num()];
+
+                F.zero();
 
                 if (std::get<0>(amps_spec) == 1) {
                     for (size_t b = 0; b < num_B; b++) {

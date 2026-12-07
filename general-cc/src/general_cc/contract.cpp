@@ -270,17 +270,17 @@ void GeneralCC::contract_interaction(diagram::triplet const& amps_spec, diagram:
             log(4, "Contracting with <ia||bc>.\n");
             contract_Wiabc(amps_spec, out, denominator);
             break;
-        case diagram::Wijak:
-            log(4, "Contracting with <ij||ak>.\n");
-            contract_Wijak(amps_spec, out, denominator);
+        case diagram::Wijka:
+            log(4, "Contracting with <ij||ka>.\n");
+            contract_Wijka(amps_spec, out, denominator);
             break;
         case diagram::Wacib:
             log(4, "Contracting with <ab||ic>.\n");
             contract_Wabic(amps_spec, out, denominator);
             break;
-        case diagram::Wajik:
-            log(4, "Contracting with <ai||jk>.\n");
-            contract_Waijk(amps_spec, out, denominator);
+        case diagram::Wjaik:
+            log(4, "Contracting with <ia||jk>.\n");
+            contract_Wiajk(amps_spec, out, denominator);
             break;
         case diagram::Wijab:
             log(4, "Contracting with <ij||ab>.\n");
@@ -544,14 +544,10 @@ void GeneralCC::contract(diagram::FactoredDiagram const& diagrams, einsums::Disk
         new_C_inds = C_inds + std::get<2>(triple);
         new_K_inds = K_inds + std::get<1>(triple) - std::get<2>(triple);
 
-        {
-            detail::binomial_storage_type dynamic_list;
-
-            num_Ao = detail::binomial_coefficient_driver(nvirt, static_cast<unsigned short>(Ao_inds), &dynamic_list);
-            num_Io = detail::binomial_coefficient_driver(nocc, static_cast<unsigned short>(Io_inds), &dynamic_list);
-            num_C = detail::binomial_coefficient_driver(nvirt, static_cast<unsigned short>(new_C_inds), &dynamic_list);
-            num_K = detail::binomial_coefficient_driver(nocc, static_cast<unsigned short>(new_K_inds), &dynamic_list);
-        }
+        num_Ao = binomial_coefficient(nvirt, static_cast<unsigned short>(Ao_inds));
+        num_Io = binomial_coefficient(nocc, static_cast<unsigned short>(Io_inds));
+        num_C = binomial_coefficient(nvirt, static_cast<unsigned short>(new_C_inds));
+        num_K = binomial_coefficient(nocc, static_cast<unsigned short>(new_K_inds));
 
         if (print_ >= 4) {
             outfile->Printf("Intermediate has dimensions %zu by %zu by %zu by %zu.\n", num_Ao, num_Io, num_C, num_K);

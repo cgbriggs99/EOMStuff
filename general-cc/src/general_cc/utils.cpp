@@ -8,6 +8,7 @@
 #include <general_cc/utils.hpp>
 #include <unordered_map>
 #include <tuple>
+#include <cctype>
 
 using namespace einsums;
 
@@ -18,7 +19,7 @@ size_t pair_hash::operator()(std::pair<unsigned short, unsigned short> const& ke
     size_t const n = std::get<0>(key);
     size_t const k = std::get<1>(key);
 
-    return (n * (n - 1)) / 2 + k;
+    return (n * (n + 1)) / 2 + k;
 }
 
 size_t binomial_coefficient_driver(unsigned short n, unsigned short in_k, binomial_storage_type* dynamic_list) {
@@ -249,4 +250,19 @@ void zero_tensor(einsums::DiskTensor<double, 4>* tensor) {
     auto& view_tensor = view.get();
     view_tensor.zero();
 }
+
+char* to_upper(char* dest, const char* src, size_t buffer_size) {
+    if (src == nullptr || dest == nullptr) {
+        return nullptr;
+    }
+    for (size_t i = 0; i < buffer_size; i++) {
+        dest[i] = std::toupper(src[i]);
+        if (src[i] == 0) {
+            break;
+        }
+    }
+
+    return dest;
+}
+
 }  // namespace psi::general_cc

@@ -38,9 +38,11 @@ enum Interaction : unsigned char {
     Wjkil = 4,   // <jk||il>
     Wjaib = 5,   // <ja||ib>
     Wicab = 6,   // <ic||ab>
-    Wijak = 7,   // <ij||ak>
+    Wijka = 7,   // <ij||ka> This one is flipped because we need to have the order be internal hole, external particle,
+                 // external hole, internal particle.
     Wacib = 8,   // <ac||ib>
-    Wajik = 9,   // <aj||ik>
+    Wjaik = 9,   // <ja||ik> This one is flipped because we need to have the order be internal hole, external particle,
+                 // external hole, internal particle.
     Wijab = 10,  // <ij||ab>
     Fai = 11,    // f_ai
     Wabij = 12   // <ab||ij>
@@ -99,11 +101,11 @@ class Diagram {
                 break;
             case Fia:
             case Wicab:
-            case Wijak:
+            case Wijka:
                 out = -1;
                 break;
             case Wacib:
-            case Wajik:
+            case Wjaik:
             case Fai:
                 out = 1;
                 break;
@@ -297,22 +299,22 @@ void assign_Wiabc_t3_terms(int residual, int max_excitation, std::list<Diagram>*
 void assign_Wiabc_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1,
                         int total_order = std::numeric_limits<int>::max(), int t1_order = 2);
 
-void assign_Wijak_t_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1,
+void assign_Wijka_t_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1,
                           int total_order = std::numeric_limits<int>::max(), int t1_order = 2);
 
-void assign_Wijak_t2_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1,
+void assign_Wijka_t2_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1,
                            int total_order = std::numeric_limits<int>::max(), int t1_order = 2);
 
-void assign_Wijak_t3_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1,
+void assign_Wijka_t3_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1,
                            int total_order = std::numeric_limits<int>::max(), int t1_order = 2);
 
-void assign_Wijak_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1,
+void assign_Wijka_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1,
                         int total_order = std::numeric_limits<int>::max(), int t1_order = 2);
 
 void assign_Wabic_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1,
                         int total_order = std::numeric_limits<int>::max(), int t1_order = 2);
 
-void assign_Waijk_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1,
+void assign_Wiajk_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1,
                         int total_order = std::numeric_limits<int>::max(), int t1_order = 2);
 
 void assign_Wijab_t_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1,
@@ -408,7 +410,7 @@ void assign_Wabij_terms(int residual, std::list<Diagram>* out);
  std::list<LambdaDiagram> *out, bool skip_t1, int total_order =
  std::numeric_limits<int>::max(), int t1_order = 2);
 
- void assign_lWaijk_terms(int residual, int max_excitation,
+ void assign_lWiajk_terms(int residual, int max_excitation,
  std::list<LambdaDiagram> *out, bool skip_t1, int total_order =
  std::numeric_limits<int>::max(), int t1_order = 2);
 

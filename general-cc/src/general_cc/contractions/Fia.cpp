@@ -54,6 +54,8 @@ void GeneralCC::contract_Fia(diagram::triplet const& amps_spec, einsums::DiskTen
                 for (size_t it = 0; it < num_It; it++) {
                     auto& F = F_list[omp_get_thread_num()];
 
+                    F.zero();
+
                     if (std::get<0>(amps_spec) == 1) {
                         for (size_t j = 0; j < num_J; j++) {
                             if (L_mult(j, it) == 0) {
@@ -169,6 +171,7 @@ void GeneralCC::contract_Fia(diagram::triplet const& amps_spec, einsums::DiskTen
         for (size_t at = 0; at < num_At; at++) {
             for (size_t it = 0; it < num_It; it++) {
                 auto& F = F_list[omp_get_thread_num()];
+                F.zero();
 
                 if (std::get<0>(amps_spec) == 1) {
                     for (size_t b = 0; b < num_B; b++) {

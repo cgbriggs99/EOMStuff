@@ -43,7 +43,7 @@ size_t binomial_coefficient_driver(unsigned short n, unsigned short k, binomial_
 }  // namespace detail
 
 inline size_t binomial_coefficient(unsigned short n, unsigned short k) {
-    detail::binomial_storage_type dynamic_list;
+    static detail::binomial_storage_type dynamic_list;
 
     return detail::binomial_coefficient_driver(n, k, &dynamic_list);
 }
@@ -80,6 +80,15 @@ constexpr size_t constexpr_binomial_coefficient(unsigned short n, unsigned short
 
 void zero_tensor(einsums::DiskTensor<double, 2>* tensor);
 void zero_tensor(einsums::DiskTensor<double, 4>* tensor);
+
+char* to_upper(char* dest, const char* src, size_t buffer_size);
+
+inline std::string to_upper(const std::string& src) {
+    std::string out;
+    out.resize(src.size());
+    to_upper(out.data(), src.data(), src.size());
+    return out;
+}
 
 }  // namespace psi::general_cc
 

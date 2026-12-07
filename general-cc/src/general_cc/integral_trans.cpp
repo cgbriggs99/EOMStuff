@@ -189,6 +189,7 @@ void GeneralCC::fock_ao_to_so() {
 
 void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
     psi::timer_on("Transforming two-electron integrals atomic orbital to spin orbital.");
+    const bool rhf = Ca_ == Cb_;
     if (integral_type_ == FULL) {
         auto psi_matrix = mintshelper->ao_eri();
 
@@ -199,8 +200,10 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
         auto& unwrapped = *out;
         auto& unwrapped_psi = *psi_matrix;
 
-        auto Ca_occ = (*Ca_)(All, Range{0, nalpha()}), Cb_occ = (*Cb_)(All, Range{0, nbeta()});
-        auto Ca_virt = (*Ca_)(All, Range{nalpha(), nmo()}), Cb_virt = (*Cb_)(All, Range{nbeta(), nmo()});
+        auto Ca_occ = (*Ca_)(All, Range{0, nalpha()});
+        auto Ca_virt = (*Ca_)(All, Range{nalpha(), nmo()});
+        auto Cb_occ = (*Cb_)(All, Range{0, nbeta()});
+        auto Cb_virt = (*Cb_)(All, Range{nbeta(), nmo()});
 
         // EINSUMS_OMP_PRAGMA(parallel for collapse(4))
         for (int i = 0; i < nbf; i++) {
@@ -222,17 +225,28 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
         {
             outfile->Printf("Transforming and sorting <ab||ij>...\n");
-            auto TEI_aa_abij = tei_transform.contract_tei(Ca_virt, Ca_occ, Ca_virt, Ca_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AA\n");
-            }
-            auto TEI_ab_abij = tei_transform.contract_tei(Ca_virt, Ca_occ, Cb_virt, Cb_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AB and BA\n");
-            }
-            auto TEI_bb_abij = tei_transform.contract_tei(Cb_virt, Cb_occ, Cb_virt, Cb_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BB\n");
+            std::shared_ptr<einsums::Tensor<double, 4>> TEI_aa_abij, TEI_ab_abij, TEI_bb_abij;
+
+            TEI_aa_abij = tei_transform.contract_tei(Ca_virt, Ca_occ, Ca_virt, Ca_occ);
+
+            if (rhf) {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished transformation\n");
+                }
+                TEI_ab_abij = TEI_aa_abij;
+                TEI_bb_abij = TEI_aa_abij;
+            } else {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AA\n");
+                }
+                TEI_ab_abij = tei_transform.contract_tei(Ca_virt, Ca_occ, Cb_virt, Cb_occ);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AB and BA\n");
+                }
+                TEI_bb_abij = tei_transform.contract_tei(Cb_virt, Cb_occ, Cb_virt, Cb_occ);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BB\n");
+                }
             }
 
             integrals_.full->W_ab_ij_x_x = std::make_shared<Tensor<double, 2>>(
@@ -240,14 +254,20 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
             integrals_.full->W_ab_ij_x_x->zero();
 
-            for (int a = 0, ab_ind = 0; a < nvirt_; a++) {
-                bool spin_a = a < navirt_;
-                for (int b = 0; b < a; b++, ab_ind++) {
-                    bool spin_b = b < navirt_;
+#pragma omp parallel for collapse(2)
+            for (int a = 0; a < nvirt_; a++) {
+                for (int b = 0; b < nvirt_; b++) {
+                    if (b >= a) {
+                        continue;
+                    }
+                    const bool spin_a = a < navirt_;
+                    const bool spin_b = b < navirt_;
+                    const size_t ab_ind = (a * (a - 1)) / 2 + b;
+
                     for (int i = 0, ij_ind = 0; i < nocc_; i++) {
-                        bool spin_i = i < nalpha();
+                        const bool spin_i = i < nalpha();
                         for (int j = 0; j < i; j++, ij_ind++) {
-                            bool spin_j = j < nalpha();
+                            const bool spin_j = j < nalpha();
 
                             if (spin_a == spin_i && spin_b == spin_j) {
                                 if (spin_a && spin_b) {
@@ -290,17 +310,27 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
         psi::timer_on("Transforming <ab||cd>.");
         {
             outfile->Printf("Transforming and sorting <ab||cd>...\n");
-            auto TEI_aa_abcd = tei_transform.contract_tei(Ca_virt, Ca_virt, Ca_virt, Ca_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AA\n");
-            }
-            auto TEI_ab_abcd = tei_transform.contract_tei(Ca_virt, Ca_virt, Cb_virt, Cb_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AB and BA\n");
-            }
-            auto TEI_bb_abcd = tei_transform.contract_tei(Cb_virt, Cb_virt, Cb_virt, Cb_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BB\n");
+            std::shared_ptr<einsums::Tensor<double, 4>> TEI_aa_abcd, TEI_ab_abcd, TEI_bb_abcd;
+            TEI_aa_abcd = tei_transform.contract_tei(Ca_virt, Ca_virt, Ca_virt, Ca_virt);
+
+            if (rhf) {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished transformation\n");
+                }
+                TEI_ab_abcd = TEI_aa_abcd;
+                TEI_bb_abcd = TEI_aa_abcd;
+            } else {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AA\n");
+                }
+                TEI_ab_abcd = tei_transform.contract_tei(Ca_virt, Ca_virt, Cb_virt, Cb_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AB and BA\n");
+                }
+                TEI_bb_abcd = tei_transform.contract_tei(Cb_virt, Cb_virt, Cb_virt, Cb_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BB\n");
+                }
             }
 
             integrals_.full->W_ab_x_cd_x =
@@ -309,14 +339,21 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
             integrals_.full->W_ab_x_cd_x->zero();
 
-            for (int a = 0, ab_ind = 0; a < nvirt_; a++) {
-                bool spin_a = a < navirt_;
-                for (int b = 0; b < a; b++, ab_ind++) {
-                    bool spin_b = b < navirt_;
+#pragma omp parallel for collapse(2)
+            for (int a = 0; a < nvirt_; a++) {
+                for (int b = 0; b < nvirt_; b++) {
+                    if (b >= a) {
+                        continue;
+                    }
+                    const bool spin_a = a < navirt_;
+                    const bool spin_b = b < navirt_;
+                    const size_t ab_ind = (a * (a - 1)) / 2 + b;
+
                     for (int c = 0, cd_ind = 0; c < nvirt_; c++) {
-                        bool spin_c = c < navirt_;
+                        const bool spin_c = c < navirt_;
+
                         for (int d = 0; d < c; d++, cd_ind++) {
-                            bool spin_d = d < navirt_;
+                            const bool spin_d = d < navirt_;
 
                             if (spin_a == spin_c && spin_b == spin_d) {
                                 if (spin_a && spin_b) {
@@ -360,17 +397,27 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
         {
             outfile->Printf("Transforming and sorting <ij||kl>...\n");
-            auto TEI_aa_ijkl = tei_transform.contract_tei(Ca_occ, Ca_occ, Ca_occ, Ca_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AA\n");
-            }
-            auto TEI_ab_ijkl = tei_transform.contract_tei(Ca_occ, Ca_occ, Cb_occ, Cb_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AB and BA\n");
-            }
-            auto TEI_bb_ijkl = tei_transform.contract_tei(Cb_occ, Cb_occ, Cb_occ, Cb_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BB\n");
+            std::shared_ptr<einsums::Tensor<double, 4>> TEI_aa_ijkl, TEI_ab_ijkl, TEI_bb_ijkl;
+            TEI_aa_ijkl = tei_transform.contract_tei(Ca_occ, Ca_occ, Ca_occ, Ca_occ);
+
+            if (rhf) {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished transformation\n");
+                }
+                TEI_ab_ijkl = TEI_aa_ijkl;
+                TEI_bb_ijkl = TEI_aa_ijkl;
+            } else {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AA\n");
+                }
+                TEI_ab_ijkl = tei_transform.contract_tei(Ca_occ, Ca_occ, Cb_occ, Cb_occ);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AB and BA\n");
+                }
+                TEI_bb_ijkl = tei_transform.contract_tei(Cb_occ, Cb_occ, Cb_occ, Cb_occ);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BB\n");
+                }
             }
 
             integrals_.full->W_x_kl_x_ij = std::make_shared<Tensor<double, 2>>(
@@ -378,14 +425,19 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
             integrals_.full->W_x_kl_x_ij->zero();
 
-            for (int i = 0, ij_ind = 0; i < nocc_; i++) {
-                bool spin_i = i < nalpha();
-                for (int j = 0; j < i; j++, ij_ind++) {
-                    bool spin_j = j < nalpha();
+#pragma omp parallel for collapse(2)
+            for (int i = 0; i < nocc_; i++) {
+                for (int j = 0; j < nocc_; j++) {
+                    if (j >= i) {
+                        continue;
+                    }
+                    const bool spin_i = i < nalpha();
+                    const bool spin_j = j < nalpha();
+                    const size_t ij_ind = (i * (i - 1)) / 2 + j;
                     for (int k = 0, kl_ind = 0; k < nocc_; k++) {
-                        bool spin_k = k < nalpha();
+                        const bool spin_k = k < nalpha();
                         for (int l = 0; l < k; l++, kl_ind++) {
-                            bool spin_l = l < nalpha();
+                            const bool spin_l = l < nalpha();
 
                             if (spin_i == spin_k && spin_j == spin_l) {
                                 if (spin_i && spin_j) {
@@ -430,17 +482,27 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
         {
             outfile->Printf("Transforming and sorting <ij||ab>...\n");
-            auto TEI_aa_ijab = tei_transform.contract_tei(Ca_occ, Ca_virt, Ca_occ, Ca_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AA\n");
-            }
-            auto TEI_ab_ijab = tei_transform.contract_tei(Ca_occ, Ca_virt, Cb_occ, Cb_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AB and BA\n");
-            }
-            auto TEI_bb_ijab = tei_transform.contract_tei(Cb_occ, Cb_virt, Cb_occ, Cb_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BB\n");
+            std::shared_ptr<einsums::Tensor<double, 4>> TEI_aa_ijab, TEI_ab_ijab, TEI_bb_ijab;
+
+            TEI_aa_ijab = tei_transform.contract_tei(Ca_occ, Ca_virt, Ca_occ, Ca_virt);
+            if (rhf) {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished transformation\n");
+                }
+                TEI_ab_ijab = TEI_aa_ijab;
+                TEI_bb_ijab = TEI_aa_ijab;
+            } else {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AA\n");
+                }
+                TEI_ab_ijab = tei_transform.contract_tei(Ca_occ, Ca_virt, Cb_occ, Cb_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AB and BA\n");
+                }
+                TEI_bb_ijab = tei_transform.contract_tei(Cb_occ, Cb_virt, Cb_occ, Cb_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BB\n");
+                }
             }
 
             integrals_.full->W_x_x_ab_ij = std::make_shared<Tensor<double, 2>>(
@@ -448,14 +510,19 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
             integrals_.full->W_x_x_ab_ij->zero();
 
-            for (int i = 0, ij_ind = 0; i < nocc_; i++) {
-                bool spin_i = i < nalpha();
-                for (int j = 0; j < i; j++, ij_ind++) {
-                    bool spin_j = j < nalpha();
-                    for (int a = 0, ab_ind = 0; a < nvirt_; a++) {
-                        bool spin_a = a < navirt_;
-                        for (int b = 0; b < a; b++, ab_ind++) {
-                            bool spin_b = b < navirt_;
+#pragma omp parallel for collapse(2)
+            for (int a = 0; a < nvirt_; a++) {
+                for (int b = 0; b < nvirt_; b++) {
+                    if (b >= a) {
+                        continue;
+                    }
+                    const bool spin_a = a < navirt_;
+                    const bool spin_b = b < navirt_;
+                    const size_t ab_ind = (a * (a - 1)) / 2 + b;
+                    for (int i = 0, ij_ind = 0; i < nocc_; i++) {
+                        const bool spin_i = i < nalpha();
+                        for (int j = 0; j < i; j++, ij_ind++) {
+                            const bool spin_j = j < nalpha();
 
                             if (spin_i == spin_a && spin_j == spin_b) {
                                 if (spin_i && spin_j) {
@@ -495,70 +562,87 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
         }
 
         psi::timer_off("Transforming <ij||ab>.");
-        psi::timer_on("Transforming <ab||ci>.");
+        psi::timer_on("Transforming <ab||ic>.");
 
         {
-            outfile->Printf("Transforming and sorting <ab||ci>...\n");
-            auto TEI_aa_abci = tei_transform.contract_tei(Ca_virt, Ca_virt, Ca_virt, Ca_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AA\n");
-            }
-            auto TEI_ab_abci = tei_transform.contract_tei(Ca_virt, Ca_virt, Cb_virt, Cb_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AB\n");
-            }
-            auto TEI_ba_abci = tei_transform.contract_tei(Cb_virt, Cb_virt, Ca_virt, Ca_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BA\n");
-            }
-            auto TEI_bb_abci = tei_transform.contract_tei(Cb_virt, Cb_virt, Cb_virt, Cb_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BB\n");
+            outfile->Printf("Transforming and sorting <ab||ic>...\n");
+            std::shared_ptr<einsums::Tensor<double, 4>> TEI_aa_abic, TEI_ab_abic, TEI_ba_abic, TEI_bb_abic;
+
+            TEI_aa_abic = tei_transform.contract_tei(Ca_virt, Ca_occ, Ca_virt, Ca_virt);
+
+            if (rhf) {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished transformation\n");
+                }
+                TEI_ab_abic = TEI_aa_abic;
+                TEI_ba_abic = TEI_aa_abic;
+                TEI_bb_abic = TEI_aa_abic;
+            } else {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AA\n");
+                }
+                TEI_ab_abic = tei_transform.contract_tei(Ca_virt, Ca_occ, Cb_virt, Cb_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AB\n");
+                }
+                TEI_ba_abic = tei_transform.contract_tei(Cb_virt, Cb_occ, Ca_virt, Ca_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BA\n");
+                }
+                TEI_bb_abic = tei_transform.contract_tei(Cb_virt, Cb_occ, Cb_virt, Cb_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BB\n");
+                }
             }
 
             integrals_.full->W_ab_i_c_x = std::make_shared<Tensor<double, 3>>(
-                "Sorted <ab||ci>", OrbitString::number_of_strings(2, nvirt_), nocc_, nvirt_);
+                "Sorted <ab||ic>", OrbitString::number_of_strings(2, nvirt_), nocc_, nvirt_);
 
             integrals_.full->W_ab_i_c_x->zero();
 
-            for (int a = 0, ab_ind = 0; a < nvirt_; a++) {
-                bool spin_a = a < navirt_;
-                for (int b = 0; b < a; b++, ab_ind++) {
-                    bool spin_b = b < navirt_;
-                    for (int c = 0; c < nvirt_; c++) {
-                        bool spin_c = c < navirt_;
-                        for (int i = 0; i < nocc_; i++) {
-                            bool spin_i = i < nalpha();
-
-                            if (spin_a == spin_c && spin_b == spin_i) {
-                                if (spin_a && spin_b) {
-                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
-                                        TEI_aa_abci->operator()(a, b, c, i);
-                                } else if (spin_a) {
-                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
-                                        TEI_ab_abci->operator()(a, b - navirt_, c, i - nalpha());
-                                } else if (spin_b) {
-                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
-                                        TEI_ba_abci->operator()(a - navirt_, b, c - navirt_, i);
-                                } else {
-                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
-                                        TEI_bb_abci->operator()(a - navirt_, b - navirt_, c - navirt_, i - nalpha());
-                                }
-                            }
+#pragma omp parallel for collapse(2)
+            for (int a = 0; a < nvirt_; a++) {
+                for (int b = 0; b < nvirt_; b++) {
+                    if (b >= a) {
+                        continue;
+                    }
+                    const bool spin_a = a < navirt_;
+                    const bool spin_b = b < navirt_;
+                    const size_t ab_ind = (a * (a - 1)) / 2 + b;
+                    for (int i = 0; i < nocc_; i++) {
+                        const bool spin_i = i < nalpha();
+                        for (int c = 0; c < nvirt_; c++) {
+                            const bool spin_c = c < navirt_;
 
                             if (spin_a == spin_i && spin_b == spin_c) {
                                 if (spin_a && spin_b) {
+                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
+                                        TEI_aa_abic->operator()(a, b, i, c);
+                                } else if (spin_a) {
+                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
+                                        TEI_ab_abic->operator()(a, b - navirt_, i, c - navirt_);
+                                } else if (spin_b) {
+                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
+                                        TEI_ba_abic->operator()(a - navirt_, b, i - nalpha(), c);
+                                } else {
+                                    integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) +=
+                                        TEI_bb_abic->operator()(a - navirt_, b - navirt_, i - nalpha(), c - navirt_);
+                                }
+                            }
+
+                            if (spin_a == spin_c && spin_b == spin_i) {
+                                if (spin_a && spin_b) {
                                     integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) -=
-                                        TEI_aa_abci->operator()(b, a, c, i);
+                                        TEI_aa_abic->operator()(b, a, i, c);
                                 } else if (spin_a) {
                                     integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) -=
-                                        TEI_ba_abci->operator()(b - navirt_, a, c - navirt_, i);
+                                        TEI_ba_abic->operator()(b - navirt_, a, i - nalpha(), c);
                                 } else if (spin_b) {
                                     integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) -=
-                                        TEI_ab_abci->operator()(b, a - navirt_, c, i - nalpha());
+                                        TEI_ab_abic->operator()(b, a - navirt_, i, c - navirt_);
                                 } else {
                                     integrals_.full->W_ab_i_c_x->operator()(ab_ind, i, c) -=
-                                        TEI_bb_abci->operator()(b - navirt_, a - navirt_, c - navirt_, i - nalpha());
+                                        TEI_bb_abic->operator()(b - navirt_, a - navirt_, i - nalpha(), c - navirt_);
                                 }
                             }
                         }
@@ -567,27 +651,38 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
             }
         }
 
-        psi::timer_off("Transforming <ab||ci>.");
+        psi::timer_off("Transforming <ab||ic>.");
 
         psi::timer_on("Transforming <ia||jk>.");
 
         {
+            std::shared_ptr<einsums::Tensor<double, 4>> TEI_aa_iajk, TEI_ab_iajk, TEI_ba_iajk, TEI_bb_iajk;
             outfile->Printf("Transforming and sorting <ia||jk>...\n");
-            auto TEI_aa_iajk = tei_transform.contract_tei(Ca_occ, Ca_occ, Ca_virt, Ca_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AA\n");
-            }
-            auto TEI_ab_iajk = tei_transform.contract_tei(Ca_occ, Ca_occ, Cb_virt, Cb_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AB\n");
-            }
-            auto TEI_ba_iajk = tei_transform.contract_tei(Cb_occ, Cb_occ, Ca_virt, Ca_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BA\n");
-            }
-            auto TEI_bb_iajk = tei_transform.contract_tei(Cb_occ, Cb_occ, Cb_virt, Cb_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BB\n");
+            TEI_aa_iajk = tei_transform.contract_tei(Ca_occ, Ca_occ, Ca_virt, Ca_occ);
+
+            if (rhf) {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished transformation\n");
+                }
+                TEI_ab_iajk = TEI_aa_iajk;
+                TEI_ba_iajk = TEI_aa_iajk;
+                TEI_bb_iajk = TEI_aa_iajk;
+            } else {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AA\n");
+                }
+                TEI_ab_iajk = tei_transform.contract_tei(Ca_occ, Ca_occ, Cb_virt, Cb_occ);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AB\n");
+                }
+                TEI_ba_iajk = tei_transform.contract_tei(Cb_occ, Cb_occ, Ca_virt, Ca_occ);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BA\n");
+                }
+                TEI_bb_iajk = tei_transform.contract_tei(Cb_occ, Cb_occ, Cb_virt, Cb_occ);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BB\n");
+                }
             }
 
             integrals_.full->W_a_jk_x_i = std::make_shared<Tensor<double, 3>>(
@@ -595,14 +690,15 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
             integrals_.full->W_a_jk_x_i->zero();
 
+#pragma omp parallel for collapse(2)
             for (int i = 0; i < nocc_; i++) {
-                bool spin_i = i < nalpha();
                 for (int a = 0; a < nvirt_; a++) {
-                    bool spin_a = a < navirt_;
+                    const bool spin_a = a < navirt_;
+                    const bool spin_i = i < nalpha();
                     for (int j = 0, jk_ind = 0; j < nocc_; j++) {
-                        bool spin_j = j < nalpha();
+                        const bool spin_j = j < nalpha();
                         for (int k = 0; k < j; k++, jk_ind++) {
-                            bool spin_k = k < nalpha();
+                            const bool spin_k = k < nalpha();
 
                             if (spin_i == spin_j && spin_a == spin_k) {
                                 if (spin_i && spin_a) {
@@ -642,70 +738,83 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
         }
 
         psi::timer_off("Transforming <ia||jk>.");
-        psi::timer_on("Transforming <ai||bc>.");
+        psi::timer_on("Transforming <ia||bc>.");
 
         {
-            outfile->Printf("Transforming and sorting <ai||bc>...\n");
-            auto TEI_aa_aibc = tei_transform.contract_tei(Ca_virt, Ca_virt, Ca_occ, Ca_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AA\n");
-            }
-            auto TEI_ab_aibc = tei_transform.contract_tei(Ca_virt, Ca_virt, Cb_occ, Cb_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AB\n");
-            }
-            auto TEI_ba_aibc = tei_transform.contract_tei(Cb_virt, Cb_virt, Ca_occ, Ca_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BA\n");
-            }
-            auto TEI_bb_aibc = tei_transform.contract_tei(Cb_virt, Cb_virt, Cb_occ, Cb_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BB\n");
+            outfile->Printf("Transforming and sorting <ia||bc>...\n");
+            std::shared_ptr<einsums::Tensor<double, 4>> TEI_aa_iabc, TEI_ab_iabc, TEI_ba_iabc, TEI_bb_iabc;
+
+            TEI_aa_iabc = tei_transform.contract_tei(Ca_occ, Ca_virt, Ca_virt, Ca_virt);
+
+            if (rhf) {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished transformation\n");
+                }
+                TEI_ab_iabc = TEI_aa_iabc;
+                TEI_ba_iabc = TEI_aa_iabc;
+                TEI_bb_iabc = TEI_aa_iabc;
+            } else {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AA\n");
+                }
+                TEI_ab_iabc = tei_transform.contract_tei(Ca_occ, Ca_virt, Cb_virt, Cb_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AB\n");
+                }
+                TEI_ba_iabc = tei_transform.contract_tei(Cb_occ, Cb_virt, Ca_virt, Ca_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BA\n");
+                }
+                TEI_bb_iabc = tei_transform.contract_tei(Cb_occ, Cb_virt, Cb_virt, Cb_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BB\n");
+                }
             }
 
             integrals_.full->W_a_x_bc_i = std::make_shared<Tensor<double, 3>>(
-                "Sorted <ai||bc>", nvirt_, OrbitString::number_of_strings(2, nvirt_), nocc_);
+                "Sorted <ia||bc>", nvirt_, OrbitString::number_of_strings(2, nvirt_), nocc_);
 
             integrals_.full->W_a_x_bc_i->zero();
 
-            for (int a = 0; a < nvirt_; a++) {
-                bool spin_a = a < navirt_;
-                for (int i = 0; i < nocc_; i++) {
-                    bool spin_i = i < nalpha();
+#pragma omp parallel for collapse(2)
+            for (int i = 0; i < nocc_; i++) {
+                for (int a = 0; a < nvirt_; a++) {
+                    const bool spin_a = a < navirt_;
+                    const bool spin_i = i < nalpha();
                     for (int b = 0, bc_ind = 0; b < nvirt_; b++) {
-                        bool spin_b = b < navirt_;
+                        const bool spin_b = b < navirt_;
                         for (int c = 0; c < b; c++, bc_ind++) {
-                            bool spin_c = c < navirt_;
+                            const bool spin_c = c < navirt_;
 
-                            if (spin_a == spin_b && spin_i == spin_c) {
+                            if (spin_i == spin_b && spin_a == spin_c) {
                                 if (spin_a && spin_i) {
                                     integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) +=
-                                        TEI_aa_aibc->operator()(a, i, b, c);
+                                        TEI_aa_iabc->operator()(i, a, b, c);
                                 } else if (spin_a) {
                                     integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) +=
-                                        TEI_ab_aibc->operator()(a, i - nalpha(), b, c - navirt_);
+                                        TEI_ba_iabc->operator()(i - nalpha(), a, b - navirt_, c);
                                 } else if (spin_i) {
                                     integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) +=
-                                        TEI_ba_aibc->operator()(a - navirt_, i, b - navirt_, c);
+                                        TEI_ab_iabc->operator()(i, a - navirt_, b, c - navirt_);
                                 } else {
                                     integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) +=
-                                        TEI_bb_aibc->operator()(a - navirt_, i - nalpha(), b - navirt_, c - navirt_);
+                                        TEI_bb_iabc->operator()(i - nalpha(), a - navirt_, b - navirt_, c - navirt_);
                                 }
                             }
 
-                            if (spin_a == spin_c && spin_i == spin_b) {
+                            if (spin_i == spin_c && spin_a == spin_b) {
                                 if (spin_a && spin_i) {
                                     integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) -=
-                                        TEI_aa_aibc->operator()(a, i, c, b);
+                                        TEI_aa_iabc->operator()(i, a, c, b);
                                 } else if (spin_a) {
                                     integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) -=
-                                        TEI_ab_aibc->operator()(a, i - nalpha(), c, b - navirt_);
+                                        TEI_ba_iabc->operator()(i - nalpha(), a, c - navirt_, b);
                                 } else if (spin_i) {
                                     integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) -=
-                                        TEI_ba_aibc->operator()(a - navirt_, i, c - navirt_, b);
+                                        TEI_ab_iabc->operator()(i, a - navirt_, c, b - navirt_);
                                 } else {
                                     integrals_.full->W_a_x_bc_i->operator()(a, bc_ind, i) -=
-                                        TEI_bb_aibc->operator()(a - navirt_, i - nalpha(), c - navirt_, b - navirt_);
+                                        TEI_bb_iabc->operator()(i - nalpha(), a - navirt_, c - navirt_, b - navirt_);
                                 }
                             }
                         }
@@ -714,41 +823,53 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
             }
         }
 
-        psi::timer_off("Transforming <ai||bc>.");
+        psi::timer_off("Transforming <ia||bc>.");
         psi::timer_on("Transforming <ij||ka>.");
 
         {
             outfile->Printf("Transforming and sorting <ij||ka>...\n");
-            auto TEI_aa_ijka = tei_transform.contract_tei(Ca_occ, Ca_occ, Ca_occ, Ca_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AA\n");
-            }
-            auto TEI_ab_ijka = tei_transform.contract_tei(Ca_occ, Ca_occ, Cb_occ, Cb_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AB\n");
-            }
-            auto TEI_ba_ijka = tei_transform.contract_tei(Cb_occ, Cb_occ, Ca_occ, Ca_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BA\n");
-            }
-            auto TEI_bb_ijka = tei_transform.contract_tei(Cb_occ, Cb_occ, Cb_occ, Cb_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BB\n");
+            std::shared_ptr<einsums::Tensor<double, 4>> TEI_aa_ijka, TEI_ab_ijka, TEI_ba_ijka, TEI_bb_ijka;
+
+            TEI_aa_ijka = tei_transform.contract_tei(Ca_occ, Ca_occ, Ca_occ, Ca_virt);
+
+            if (rhf) {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished transformation\n");
+                }
+                TEI_ab_ijka = TEI_aa_ijka;
+                TEI_ba_ijka = TEI_aa_ijka;
+                TEI_bb_ijka = TEI_aa_ijka;
+            } else {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AA\n");
+                }
+                TEI_ab_ijka = tei_transform.contract_tei(Ca_occ, Ca_occ, Cb_occ, Cb_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AB\n");
+                }
+                TEI_ba_ijka = tei_transform.contract_tei(Cb_occ, Cb_occ, Ca_occ, Ca_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BA\n");
+                }
+                TEI_bb_ijka = tei_transform.contract_tei(Cb_occ, Cb_occ, Cb_occ, Cb_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BB\n");
+                }
             }
 
             integrals_.full->W_x_k_a_ij = std::make_shared<Tensor<double, 3>>("<ij||ka>", nocc_, nvirt_,
                                                                               OrbitString::number_of_strings(2, nocc_));
 
             integrals_.full->W_x_k_a_ij->zero();
-
-            for (int i = 0, ij_ind = 0; i < nocc_; i++) {
-                bool spin_i = i < nalpha();
-                for (int j = 0; j < i; j++, ij_ind++) {
-                    bool spin_j = j < nalpha();
-                    for (int k = 0; k < nocc_; k++) {
-                        bool spin_k = k < nalpha();
-                        for (int a = 0; a < nvirt_; a++) {
-                            bool spin_a = a < navirt_;
+#pragma omp parallel for collapse(2)
+            for (int k = 0; k < nocc_; k++) {
+                for (int a = 0; a < nvirt_; a++) {
+                    const bool spin_k = k < nalpha();
+                    const bool spin_a = a < navirt_;
+                    for (int i = 0, ij_ind = 0; i < nocc_; i++) {
+                        const bool spin_i = i < nalpha();
+                        for (int j = 0; j < i; j++, ij_ind++) {
+                            const bool spin_j = j < nalpha();
 
                             if (spin_i == spin_k && spin_j == spin_a) {
                                 if (spin_i && spin_j) {
@@ -788,54 +909,66 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
         }
 
         psi::timer_off("Transforming <ij||ka>.");
-        psi::timer_on("Transforming <ai|jb>.");
+        psi::timer_on("Transforming <ia|jb>.");
 
         {
-            outfile->Printf("Transforming and sorting <ai|jb>...\n");
-            auto TEI_aa_aijb = tei_transform.contract_tei(Ca_virt, Ca_occ, Ca_occ, Ca_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AA\n");
-            }
-            auto TEI_ab_aijb = tei_transform.contract_tei(Ca_virt, Ca_occ, Cb_occ, Cb_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AB\n");
-            }
-            auto TEI_ba_aijb = tei_transform.contract_tei(Cb_virt, Cb_occ, Ca_occ, Ca_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BA\n");
-            }
-            auto TEI_bb_aijb = tei_transform.contract_tei(Cb_virt, Cb_occ, Cb_occ, Cb_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BB\n");
+            outfile->Printf("Transforming and sorting <ia|jb>...\n");
+            std::shared_ptr<einsums::Tensor<double, 4>> TEI_aa_iajb, TEI_ab_iajb, TEI_ba_iajb, TEI_bb_iajb;
+
+            TEI_aa_iajb = tei_transform.contract_tei(Ca_occ, Ca_occ, Ca_virt, Ca_virt);
+
+            if (rhf) {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished transformation.\n");
+                }
+                TEI_ab_iajb = TEI_aa_iajb;
+                TEI_ba_iajb = TEI_aa_iajb;
+                TEI_bb_iajb = TEI_aa_iajb;
+            } else {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AA\n");
+                }
+                TEI_ab_iajb = tei_transform.contract_tei(Ca_occ, Ca_occ, Cb_virt, Cb_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AB\n");
+                }
+                TEI_ba_iajb = tei_transform.contract_tei(Cb_occ, Cb_occ, Ca_virt, Ca_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BA\n");
+                }
+                TEI_bb_iajb = tei_transform.contract_tei(Cb_occ, Cb_occ, Cb_virt, Cb_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BB\n");
+                }
             }
 
             integrals_.full->W_a_j_b_i =
-                std::make_shared<Tensor<double, 4>>("Sorted <ai|jb>", nvirt_, nocc_, nvirt_, nocc_);
+                std::make_shared<Tensor<double, 4>>("Sorted <ia|jb>", nvirt_, nocc_, nvirt_, nocc_);
 
             integrals_.full->W_a_j_b_i->zero();
-
+#pragma omp parallel for collapse(2)
             for (int a = 0; a < nvirt_; a++) {
-                bool spin_a = a < navirt_;
                 for (int j = 0; j < nocc_; j++) {
+                    bool spin_a = a < navirt_;
                     bool spin_j = j < nalpha();
                     for (int b = 0; b < nvirt_; b++) {
                         bool spin_b = b < navirt_;
                         for (int i = 0; i < nocc_; i++) {
                             bool spin_i = i < nalpha();
 
-                            if (spin_a == spin_j && spin_i == spin_b) {
+                            if (spin_i == spin_j && spin_a == spin_b) {
                                 if (spin_a && spin_i) {
-                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) -=
-                                        TEI_aa_aijb->operator()(a, i, j, b);
+                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) +=
+                                        TEI_aa_iajb->operator()(i, a, j, b);
                                 } else if (spin_a) {
-                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) -=
-                                        TEI_ab_aijb->operator()(a, i - nalpha(), j, b - navirt_);
+                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) +=
+                                        TEI_ba_iajb->operator()(i - nalpha(), a, j - nalpha(), b);
                                 } else if (spin_i) {
-                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) -=
-                                        TEI_ba_aijb->operator()(a - navirt_, i, j - nalpha(), b);
+                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) +=
+                                        TEI_ab_iajb->operator()(i, a - navirt_, j, b - navirt_);
                                 } else {
-                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) -=
-                                        TEI_bb_aijb->operator()(a - navirt_, i - nalpha(), j - nalpha(), b - navirt_);
+                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) +=
+                                        TEI_bb_iajb->operator()(i - nalpha(), a - navirt_, j - nalpha(), b - navirt_);
                                 }
                             }
                         }
@@ -844,50 +977,63 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
             }
         }
 
-        psi::timer_off("Transforming <ai|jb>.");
-        psi::timer_on("Transforming <ai|bj>.");
+        psi::timer_off("Transforming <ia|jb>.");
+        psi::timer_on("Transforming <ia|bj>.");
 
         {
-            outfile->Printf("Transforming and sorting <ai|bj>...\n");
-            auto TEI_aa_aibj = tei_transform.contract_tei(Ca_virt, Ca_virt, Ca_occ, Ca_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AA\n");
-            }
-            auto TEI_ab_aibj = tei_transform.contract_tei(Ca_virt, Ca_virt, Cb_occ, Cb_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished AB\n");
-            }
-            auto TEI_ba_aibj = tei_transform.contract_tei(Cb_virt, Cb_virt, Ca_occ, Ca_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BA\n");
-            }
-            auto TEI_bb_aibj = tei_transform.contract_tei(Cb_virt, Cb_virt, Cb_occ, Cb_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished BB\n");
+            outfile->Printf("Transforming and sorting <ia|bj>...\n");
+
+            std::shared_ptr<einsums::Tensor<double, 4>> TEI_aa_iabj, TEI_ab_iabj, TEI_ba_iabj, TEI_bb_iabj;
+            TEI_aa_iabj = tei_transform.contract_tei(Ca_occ, Ca_virt, Ca_virt, Ca_occ);
+
+            if (rhf) {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished transformation\n");
+                }
+                TEI_ab_iabj = TEI_aa_iabj;
+                TEI_ba_iabj = TEI_aa_iabj;
+                TEI_bb_iabj = TEI_aa_iabj;
+            } else {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AA\n");
+                }
+                TEI_ab_iabj = tei_transform.contract_tei(Ca_occ, Ca_virt, Cb_virt, Cb_occ);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished AB\n");
+                }
+                TEI_ba_iabj = tei_transform.contract_tei(Cb_occ, Cb_virt, Ca_virt, Ca_occ);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BA\n");
+                }
+                TEI_bb_iabj = tei_transform.contract_tei(Cb_occ, Cb_virt, Cb_virt, Cb_occ);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished BB\n");
+                }
             }
 
+#pragma omp parallel for collapse(2)
             for (int a = 0; a < nvirt_; a++) {
-                bool spin_a = a < navirt_;
                 for (int j = 0; j < nocc_; j++) {
+                    bool spin_a = a < navirt_;
                     bool spin_j = j < nalpha();
                     for (int b = 0; b < nvirt_; b++) {
                         bool spin_b = b < navirt_;
                         for (int i = 0; i < nocc_; i++) {
                             bool spin_i = i < nalpha();
 
-                            if (spin_a == spin_b && spin_i == spin_j) {
+                            if (spin_i == spin_b && spin_a == spin_j) {
                                 if (spin_a && spin_i) {
-                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) +=
-                                        TEI_aa_aibj->operator()(a, i, b, j);
+                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) -=
+                                        TEI_aa_iabj->operator()(i, a, b, j);
                                 } else if (spin_a) {
-                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) +=
-                                        TEI_ab_aibj->operator()(a, i - nalpha(), b, j - nalpha());
+                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) -=
+                                        TEI_ba_iabj->operator()(i - nalpha(), a, b - navirt_, j);
                                 } else if (spin_i) {
-                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) +=
-                                        TEI_ba_aibj->operator()(a - navirt_, i, b - navirt_, j);
+                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) -=
+                                        TEI_ab_iabj->operator()(i, a - navirt_, b, j - nalpha());
                                 } else {
-                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) +=
-                                        TEI_bb_aibj->operator()(a - navirt_, i - nalpha(), b - navirt_, j - nalpha());
+                                    integrals_.full->W_a_j_b_i->operator()(a, j, b, i) -=
+                                        TEI_bb_iabj->operator()(i - nalpha(), a - navirt_, b - navirt_, j - nalpha());
                                 }
                             }
                         }
@@ -895,7 +1041,7 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
                 }
             }
         }
-        psi::timer_off("Transforming <ai|bj>.");
+        psi::timer_off("Transforming <ia|bj>.");
 
         if (t1_transformed_) {
             outfile->Printf("Setting up t1-transformed integrals...\n");
@@ -987,13 +1133,22 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
         {
             outfile->Printf("Computing BQab...\n");
-            auto B_a_Qab = tei_method.contract_B(Ca_virt, Ca_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished A\n");
-            }
-            auto B_b_Qab = tei_method.contract_B(Cb_virt, Cb_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished B\n");
+            std::shared_ptr<einsums::Tensor<double, 3>> B_a_Qab, B_b_Qab;
+            B_a_Qab = tei_method.contract_B(Ca_virt, Ca_virt);
+
+            if (rhf) {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished transformation\n");
+                }
+                B_b_Qab = B_a_Qab;
+            } else {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished A\n");
+                }
+                B_b_Qab = tei_method.contract_B(Cb_virt, Cb_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished B\n");
+                }
             }
 
             integrals_.df->B_Qab = std::make_shared<Tensor<double, 3>>("B_Qab", naux, nvirt_, nvirt_);
@@ -1017,13 +1172,22 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
         {
             outfile->Printf("Computing BQai...\n");
-            auto B_a_Qai = tei_method.contract_B(Ca_virt, Ca_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished A\n");
-            }
-            auto B_b_Qai = tei_method.contract_B(Cb_virt, Cb_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished B\n");
+            std::shared_ptr<einsums::Tensor<double, 3>> B_a_Qai, B_b_Qai;
+
+            B_a_Qai = tei_method.contract_B(Ca_virt, Ca_occ);
+            if (rhf) {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished transformation\n");
+                }
+                B_b_Qai = B_a_Qai;
+            } else {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished A\n");
+                }
+                B_b_Qai = tei_method.contract_B(Cb_virt, Cb_occ);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished B\n");
+                }
             }
 
             integrals_.df->B_Qai = std::make_shared<Tensor<double, 3>>("B_Qai", naux, nvirt_, nocc_);
@@ -1047,13 +1211,22 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
         {
             outfile->Printf("Computing BQia...\n");
-            auto B_a_Qia = tei_method.contract_B(Ca_occ, Ca_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished A\n");
-            }
-            auto B_b_Qia = tei_method.contract_B(Cb_occ, Cb_virt);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished B\n");
+            std::shared_ptr<einsums::Tensor<double, 3>> B_a_Qia, B_b_Qia;
+
+            B_a_Qia = tei_method.contract_B(Ca_occ, Ca_virt);
+            if (rhf) {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished transformation\n");
+                }
+                B_b_Qia = B_a_Qia;
+            } else {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished A\n");
+                }
+                B_b_Qia = tei_method.contract_B(Cb_occ, Cb_virt);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished B\n");
+                }
             }
 
             integrals_.df->B_Qia = std::make_shared<Tensor<double, 3>>("B_Qia", naux, nocc_, nvirt_);
@@ -1077,13 +1250,21 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
         {
             outfile->Printf("Computing BQij...\n");
-            auto B_a_Qij = tei_method.contract_B(Ca_occ, Ca_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished A\n");
-            }
-            auto B_b_Qij = tei_method.contract_B(Cb_occ, Cb_occ);
-            if (print_ > 2) {
-                outfile->Printf("\tFinished B\n");
+            std::shared_ptr<einsums::Tensor<double, 3>> B_a_Qij, B_b_Qij;
+            B_a_Qij = tei_method.contract_B(Ca_occ, Ca_occ);
+            if (rhf) {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished transformation\n");
+                }
+                B_b_Qij = B_a_Qij;
+            } else {
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished A\n");
+                }
+                B_b_Qij = tei_method.contract_B(Cb_occ, Cb_occ);
+                if (print_ > 2) {
+                    outfile->Printf("\tFinished B\n");
+                }
             }
 
             integrals_.df->B_Qij = std::make_shared<Tensor<double, 3>>("B_Qij", naux, nocc_, nocc_);

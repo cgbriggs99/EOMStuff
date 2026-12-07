@@ -98,8 +98,6 @@ OrbitString::OrbitString(size_t index, unsigned short length, unsigned short max
         throw std::runtime_error("The index is out of range for the given length and maximum orbital index.");
     }
 
-    detail::binomial_storage_type dynamic_list;
-
     indices_ = new unsigned short[length_];
 
     if (indices_ == nullptr) {
@@ -124,7 +122,7 @@ OrbitString::OrbitString(size_t index, unsigned short length, unsigned short max
             }
             indices_[k - 1] = k - 1;
             for (; ck >= k - 1; ck--) {
-                size_t binomial = binomial_coefficient_driver(ck, k, &dynamic_list);
+                size_t binomial = binomial_coefficient(ck, k);
 
                 if (binomial <= curr_index) {
                     curr_index -= binomial;
@@ -288,12 +286,10 @@ size_t OrbitString::number_of_strings(unsigned short length, unsigned short max_
 size_t OrbitString::to_index() const {
 // Apparently, this is relatively easy. You just put the value in the top of the binomial expansion and
 // the position in the bottom. The top is zero-indexed, but the bottom is 1-indexed.
-    detail::binomial_storage_type dynamic_list;
-
     size_t index = 0;
 
     for (unsigned short i = 0; i < length_; i++) {
-        index += detail::binomial_coefficient_driver(indices_[i], i + 1, &dynamic_list);
+        index += binomial_coefficient(indices_[i], i + 1);
     }
 
     return index;

@@ -8,6 +8,7 @@
 #include <general_cc/general-cc.hpp>
 #include <general_cc/tei_transform.hpp>
 #include <general_cc/orbit-string.hpp>
+#include <general_cc/max_n_values.hpp>
 #include <general_cc/utils.hpp>
 #include <Einsums/Tensor/Tensor.hpp>
 #include <Einsums/Tensor/DiskTensor.hpp>
@@ -40,6 +41,7 @@ GeneralCC::GeneralCC(diagram::Theory theory, SharedWavefunction ref_wfn, Options
     diis_t1_ = options.get_bool("DIIS_T1");
     diis_t2_ = options.get_bool("DIIS_T2");
     diis_vectors_ = options.get_int("DIIS_VECTORS");
+    amps_print_ = options.get_int("NUM_AMPS_PRINT");
 
     log(2, "Allocating tensors.\n");
     Ca_ = std::make_shared<Tensor<double, 2>>("Alpha orbitals", ref_wfn->nmo(), ref_wfn->nmo());
@@ -60,7 +62,9 @@ GeneralCC::GeneralCC(diagram::Theory theory, SharedWavefunction ref_wfn, Options
 
     *mo_energies_a_ = psi_moa_view;
 
-    if (options.get_str("REFERENCE") == "RHF") {
+    std::string reference = to_upper(options.get_str("REFERENCE"));
+
+    if (reference == "RHF") {
         Cb_ = Ca_;
         Fb_ = Fa_;
         mo_energies_b_ = mo_energies_a_;
@@ -172,7 +176,8 @@ GeneralCC::GeneralCC(diagram::Theory theory, SharedWavefunction ref_wfn, Options
     outfile->Printf("SCF Reference: %s\n", options.get_str("REFERENCE").c_str());
     outfile->Printf("DIIS_VECTORS:  %d\n", diis_vectors_);
     outfile->Printf("DIIS_T1:       %s\n", (diis_t1_) ? true_str : false_str);
-    outfile->Printf("DIIS_T2:       %s\n\n", (diis_t2_) ? true_str : false_str);
+    outfile->Printf("DIIS_T2:       %s\n", (diis_t2_) ? true_str : false_str);
+    outfile->Printf("NUM_AMPS_PRINT %d\n\n", amps_print_);
 
     outfile->Printf("Variables:\n");
     outfile->Printf("Occupied orbitals:             %d\n", nocc_);
@@ -222,8 +227,6 @@ GeneralCC::GeneralCC(diagram::Theory theory, SharedWavefunction ref_wfn, Options
     tei_ao_to_antisym_so(this->mintshelper());
 
     temp_file_ = h5::create("general_cc.intermediate.h5", H5F_ACC_TRUNC);
-
-    detail::binomial_storage_type dynamic_list;
 
     log(2, "Reserving tensors in files...\n");
     log(2, "Unfactored equations:\n");
@@ -292,8 +295,7 @@ GeneralCC::GeneralCC(diagram::Theory theory, SharedWavefunction ref_wfn, Options
         //            case diagram::Theory::FULL:
         //            case diagram::Theory::LINEAR:
         tn_files_.push_back(h5::create(tn_name, H5F_ACC_TRUNC));
-        size_t ab = detail::binomial_coefficient_driver(nvirt_, i + 2, &dynamic_list),
-               ij = detail::binomial_coefficient_driver(nocc_, i + 2, &dynamic_list);
+        size_t ab = binomial_coefficient(nvirt_, i + 2), ij = binomial_coefficient(nocc_, i + 2);
         log(2, "Creating tensor with dimensions %zu by %zu\n", ab, ij);
         tn_amps_.push_back(std::make_shared<DiskTensor<double, 2>>(tn_files_[i], "amplitudes", ab, ij));
         zero_tensor(tn_amps_[i].get());
@@ -306,8 +308,8 @@ GeneralCC::GeneralCC(diagram::Theory theory, SharedWavefunction ref_wfn, Options
         //                    tn_files_.push_back(h5::create(tn_name, H5F_ACC_TRUNC));
         //                    tn_amps_.push_back(std::make_shared<DiskTensor<double, 2>>(
         //                        tn_files_[i - 2], "/amplitudes",
-        //                        detail::binomial_coefficient_driver(nvirt_, i + 2, &dynamic_list),
-        //                        detail::binomial_coefficient_driver(nocc_, i + 2, &dynamic_list)));
+        //                        binomial_coefficient(nvirt_, i + 2),
+        //                        binomial_coefficient(nocc_, i + 2)));
         //                }
         //                break;
         //        }
@@ -460,8 +462,6 @@ void GeneralCC::find_loop_parameters(diagram::triplet const& amps_spec, int Ao_i
     unsigned char const num_holes = std::get<1>(amps_spec) - num_parts;
     unsigned short const order = static_cast<unsigned short>(std::get<0>(amps_spec));
 
-    detail::binomial_storage_type dynamic_list;
-
     // Start with the easy things.
     if (At_inds != nullptr) {
         *At_inds = order - num_parts;
@@ -481,30 +481,150 @@ void GeneralCC::find_loop_parameters(diagram::triplet const& amps_spec, int Ao_i
 
     // Now for the sizes.
     if (num_At != nullptr) {
-        *num_At =
-            detail::binomial_coefficient_driver(nvirt, static_cast<unsigned short>(order - num_parts), &dynamic_list);
+        *num_At = binomial_coefficient(nvirt, static_cast<unsigned short>(order - num_parts));
     }
     if (num_It != nullptr) {
-        *num_It =
-            detail::binomial_coefficient_driver(nocc, static_cast<unsigned short>(order - num_holes), &dynamic_list);
+        *num_It = binomial_coefficient(nocc, static_cast<unsigned short>(order - num_holes));
     }
     if (num_Ao != nullptr) {
-        *num_Ao = detail::binomial_coefficient_driver(nvirt, static_cast<unsigned short>(Ao_inds), &dynamic_list);
+        *num_Ao = binomial_coefficient(nvirt, static_cast<unsigned short>(Ao_inds));
     }
     if (num_Io != nullptr) {
-        *num_Io = detail::binomial_coefficient_driver(nocc, static_cast<unsigned short>(Io_inds), &dynamic_list);
+        *num_Io = binomial_coefficient(nocc, static_cast<unsigned short>(Io_inds));
     }
     if (num_B != nullptr) {
-        *num_B = detail::binomial_coefficient_driver(nvirt, static_cast<unsigned short>(num_parts), &dynamic_list);
+        *num_B = binomial_coefficient(nvirt, static_cast<unsigned short>(num_parts));
     }
     if (num_J != nullptr) {
-        *num_J = detail::binomial_coefficient_driver(nocc, static_cast<unsigned short>(num_holes), &dynamic_list);
+        *num_J = binomial_coefficient(nocc, static_cast<unsigned short>(num_holes));
     }
     if (num_C != nullptr) {
-        *num_C = detail::binomial_coefficient_driver(nvirt, static_cast<unsigned short>(C_inds), &dynamic_list);
+        *num_C = binomial_coefficient(nvirt, static_cast<unsigned short>(C_inds));
     }
     if (num_K != nullptr) {
-        *num_K = detail::binomial_coefficient_driver(nocc, static_cast<unsigned short>(K_inds), &dynamic_list);
+        *num_K = binomial_coefficient(nocc, static_cast<unsigned short>(K_inds));
+    }
+}
+
+void GeneralCC::print_t_amps() const {
+    if (print_ >= 2 && amps_print_ > 0) {
+        if (t1_amps_) {
+            if (print_ >= 3) {
+                fprintln(*outfile->stream(), *t1_amps_);
+            } else {
+                max_values max_amps(
+                    amps_print_,
+                    [](std::tuple<int, int, double> const& a, std::tuple<int, int, double> const& b) {
+                        return std::abs(std::get<2>(a)) > std::abs(std::get<2>(b));
+                    },
+                    std::vector<std::tuple<int, int, double>>());
+
+                for (int i = 0; i < nocc_; i++) {
+                    for (int a = 0; a < nvirt_; a++) {
+                        max_amps.emplace(a, i, (*t1_amps_)(a, i));
+                    }
+                }
+
+                outfile->Printf("Maximum T1 Amplitudes:\n");
+
+                for (auto const& [a, i, val] : max_amps) {
+                    outfile->Printf("I: %4d, A: %4d, Value: %.16lf\n", i, a, val);
+                }
+                outfile->Printf("\n");
+            }
+        }
+
+        for (int i = 2; i <= std::min(print_, tn_amps_.size() + 1); i++) {
+            max_values max_amps(
+                amps_print_,
+                [](std::tuple<size_t, size_t, double> const& a, std::tuple<size_t, size_t, double> const& b) {
+                    return std::abs(std::get<2>(a)) > std::abs(std::get<2>(b));
+                },
+                std::vector<std::tuple<size_t, size_t, double>>());
+
+            const size_t num_A = (*tn_amps_[i - 2]).dim(0);
+            const size_t num_I = (*tn_amps_[i - 2]).dim(1);
+
+            size_t A_blocks = num_A / block_size;
+            size_t I_blocks = num_I / block_size;
+            size_t A_rem = num_A % block_size;
+            size_t I_rem = num_I % block_size;
+
+            for (size_t A_block = 0; A_block < A_blocks; A_block++) {
+                for (size_t I_block = 0; I_block < I_blocks; I_block++) {
+                    auto view = (*tn_amps_[i - 2])(Range{A_block * block_size, (A_block + 1) * block_size},
+                                                   Range{I_block * block_size, (I_block + 1) * block_size});
+                    auto const& tensor = view.get();
+
+                    for (size_t A = 0; A < block_size; A++) {
+                        for (size_t I = 0; I < block_size; I++) {
+                            if (max_amps.size() < max_amps.max_size() ||
+                                std::abs(tensor(A, I)) > std::abs(std::get<2>(max_amps.bottom()))) {
+                                max_amps.emplace(A + A_block * block_size, I + I_block * block_size, tensor(A, I));
+                            }
+                        }
+                    }
+                }
+
+                auto view = (*tn_amps_[i - 2])(Range{A_block * block_size, (A_block + 1) * block_size},
+                                               Range{I_blocks * block_size, I_blocks * block_size + I_rem});
+                auto const& tensor = view.get();
+
+                for (size_t A = 0; A < block_size; A++) {
+                    for (size_t I = 0; I < I_rem; I++) {
+                        if (max_amps.size() < max_amps.max_size() ||
+                            std::abs(tensor(A, I)) > std::abs(std::get<2>(max_amps.bottom()))) {
+                            max_amps.emplace(A + A_block * block_size, I + I_blocks * block_size, tensor(A, I));
+                        }
+                    }
+                }
+            }
+
+            for (size_t I_block = 0; I_block < I_blocks; I_block++) {
+                auto view = (*tn_amps_[i - 2])(Range{A_blocks * block_size, A_blocks * block_size + A_rem},
+                                               Range{I_block * block_size, (I_block + 1) * block_size});
+                auto const& tensor = view.get();
+
+                for (size_t A = 0; A < A_rem; A++) {
+                    for (size_t I = 0; I < block_size; I++) {
+                        if (max_amps.size() < max_amps.max_size() ||
+                            std::abs(tensor(A, I)) > std::abs(std::get<2>(max_amps.bottom()))) {
+                            max_amps.emplace(A + A_blocks * block_size, I + I_block * block_size, tensor(A, I));
+                        }
+                    }
+                }
+            }
+
+            auto view = (*tn_amps_[i - 2])(Range{A_blocks * block_size, A_blocks * block_size + A_rem},
+                                           Range{I_blocks * block_size, I_blocks * block_size + I_rem});
+            auto const& tensor = view.get();
+
+            for (size_t A = 0; A < A_rem; A++) {
+                for (size_t I = 0; I < I_rem; I++) {
+                    if (max_amps.size() < max_amps.max_size() ||
+                        std::abs(tensor(A, I)) > std::abs(std::get<2>(max_amps.bottom()))) {
+                        max_amps.emplace(A + A_blocks * block_size, I + I_blocks * block_size, tensor(A, I));
+                    }
+                }
+            }
+            outfile->Printf("Maximum T%d Amplitudes\n", i);
+
+            for (auto const& [A, I, val] : max_amps) {
+                outfile->Printf("I: (");
+                OrbitString I_string(I, i, nocc_, OrbitString::ALPHA);
+                OrbitString A_string(A, i, nvirt_, OrbitString::ALPHA);
+
+                for (int j = 0; j < i - 1; j++) {
+                    outfile->Printf("%4d, ", I_string[j]);
+                }
+                outfile->Printf("%4d) A: (", I_string[i - 1]);
+                for (int j = 0; j < i - 1; j++) {
+                    outfile->Printf("%4d, ", A_string[j]);
+                }
+                outfile->Printf("%4d) Value: %.16lf\n", A_string[i - 1], val);
+            }
+        }
+        outfile->Printf("\n");
     }
 }
 

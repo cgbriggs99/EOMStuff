@@ -143,14 +143,14 @@ void interaction_to_string(Interaction interaction, int i_start, int a_start, in
         case Wicab:
             out << "<m" << m_start << " a" << a_start << "||e" << e_start << " e" << e_start + 1 << ">";
             break;
-        case Wijak:
-            out << "<m" << m_start << " m" << m_start + 1 << "||e" << e_start << " i" << i_start << ">";
+        case Wijka:
+            out << "<m" << m_start << " m" << m_start + 1 << "||i" << i_start << " e" << e_start << ">";
             break;
         case Wacib:
             out << "<a" << a_start << " a" << a_start + 1 << "||i" << i_start << " e" << e_start << ">";
             break;
-        case Wajik:
-            out << "<a" << a_start << " m" << m_start << "||i" << i_start << " i" << i_start + 1 << ">";
+        case Wjaik:
+            out << "<m" << m_start << " a" << a_start << "||i" << i_start << " i" << i_start + 1 << ">";
             break;
         case Wijab:
             out << "<m" << m_start << " m" << m_start + 1 << "||e" << e_start << " e" << e_start + 1 << ">";
@@ -194,16 +194,16 @@ void interaction_to_string_latex(Interaction interaction, int i_start, int a_sta
             out << "\\left<m_{" << m_start << "}a_{" << a_start << "}\\middle|\\middle|e_{" << e_start << "}e_{"
                 << e_start + 1 << "}\\right>";
             break;
-        case Wijak:
-            out << "\\left<m_{" << m_start << "}m_{" << m_start + 1 << "}\\middle|\\middle|e_{" << e_start << "}i_{"
-                << i_start << "}\\right>";
+        case Wijka:
+            out << "\\left<m_{" << m_start << "}m_{" << m_start + 1 << "}\\middle|\\middle|i_{" << i_start << "}e_{"
+                << e_start << "}\\right>";
             break;
         case Wacib:
             out << "\\left<a_{" << a_start << "}a_{" << a_start + 1 << "}\\middle|\\middle|i_{" << i_start << "}e_{"
                 << e_start << "}\\right>";
             break;
-        case Wajik:
-            out << "\\left<a_{" << a_start << "}m_{" << m_start << "}\\middle|\\middle|i_{" << i_start << "}i_{"
+        case Wjaik:
+            out << "\\left<m_{" << m_start << "}a_{" << a_start << "}\\middle|\\middle|i_{" << i_start << "}i_{"
                 << i_start + 1 << "}\\right>";
             break;
         case Wijab:
@@ -260,14 +260,14 @@ void increment_interaction_params(Interaction interaction, int* i_start, int* a_
         case Wicab:
             inc_a = 1;
             break;
-        case Wijak:
+        case Wijka:
             inc_i = 1;
             break;
         case Wacib:
             inc_a = 2;
             inc_i = 1;
             break;
-        case Wajik:
+        case Wjaik:
             inc_a = 1;
             inc_i = 2;
             break;
@@ -526,63 +526,98 @@ int Diagram::factor_denominator() const noexcept {
         }
     }
 
+    unsigned char I[4], J[4], A[4], B[4], Io, Ao;
+
     switch (interaction) {
         case Fab:
-        case Wadbc:
-        case Wjkil:
-        case Wacib:
-        case Fai:
-        case Wabij:
-            // Do nothing;
+        case Wicab:
+        case Wjaik:
+            Ao = 1;
+            Io = 0;
             break;
         case Fji:
-        case Wajik:
-        case Wjaib:
-            out *= -1;
+        case Wijka:
+        case Wacib:  // Two particles, one hole gives 0 and 1 modulo 2.
+            Ao = 0;
+            Io = 1;
             break;
         case Fia:
-            if (num_t_operators == 2) {
-                out *= -1;
-            }
-            break;
-        case Wicab:
-            if (num_t_operators == 2) {
-                if (std::get<1>(triple_2) == 2 && std::get<2>(triple_2) == 2) {
-                    out *= -1;
-                } else if (std::get<1>(triple_3) == 2 && std::get<2>(triple_3) == 2) {
-                    out *= -1;
-                }
-            } else if (num_t_operators == 3) {
-                out *= -1;
-            }
-            break;
-        case Wijak:
-            if (num_t_operators == 1) {
-                out *= -1;
-            } else if (num_t_operators == 2) {
-                if (std::get<1>(triple_1) == 1 && std::get<2>(triple_1) == 0) {
-                    out *= -1;
-                } else if (std::get<1>(triple_2) == 1 && std::get<2>(triple_2) == 0) {
-                    out *= -1;
-                }
-            }
-            break;
+        case Wadbc:  // We are doing things modulo 2, so even though these have 2 external lines,
+        case Wjkil:  // they end up with zero modulo 2.
         case Wijab:
-            if (num_t_operators == 2) {
-                if (std::get<1>(triple_1) == 1 || std::get<1>(triple_1) == 3) {
-                    out *= -1;
-                }
-            } else if (num_t_operators == 3) {
-                if (std::get<1>(triple_1) == 2 && std::get<2>(triple_1) == 1) {
-                    out *= -1;
-                } else if (std::get<1>(triple_2) == 2 && std::get<2>(triple_2) == 1) {
-                    out *= -1;
-                } else if (std::get<1>(triple_3) == 2 && std::get<2>(triple_3) == 1) {
-                    out *= -1;
-                }
-            }
+        case Wabij:
+            Ao = 0;
+            Io = 0;
             break;
+        case Wjaib:
+        case Fai:
+            Ao = 1;
+            Io = 1;
     }
+
+    // Now for each diagram, we figure out the parameters.
+
+    /*
+     * Here's the equation that I worked out. Since we only care about the parity, this equation is
+     * modulo 2. Here, $I_o$ and $A_o$ are the external lines on the operator, and the amplitudes
+     * are ordered as they appear in the operator string.
+     *
+\begin{multline}
+  \pi = \sum_{n = 1}^{4} \sum_{m = 1}^{n - 1} \left[I_n\left(I_m + A_m + B_m + J_m\right)
+  + A_n\left(J_m + B_m\right) + \left(J_n + B_n\right) B_m\right] \\
+  + \sum_{n = 1}^4\left(I_n + A_n\right) J_n + I_o\sum_{n = 1}^{4} \left(I_n + A_n + J_n + B_n\right)
+  + A_o\sum_{n=1}^4 J_n
+\end{equation}
+     */
+
+    I[0] = (std::get<0>(triple_1) - std::get<1>(triple_1) + std::get<2>(triple_1)) % 2;
+    I[1] = (std::get<0>(triple_2) - std::get<1>(triple_2) + std::get<2>(triple_2)) % 2;
+    I[2] = (std::get<0>(triple_3) - std::get<1>(triple_3) + std::get<2>(triple_3)) % 2;
+    I[3] = (std::get<0>(triple_4) - std::get<1>(triple_4) + std::get<2>(triple_4)) % 2;
+
+    A[0] = (std::get<0>(triple_1) - std::get<2>(triple_1)) % 2;
+    A[1] = (std::get<0>(triple_2) - std::get<2>(triple_2)) % 2;
+    A[2] = (std::get<0>(triple_3) - std::get<2>(triple_3)) % 2;
+    A[3] = (std::get<0>(triple_4) - std::get<2>(triple_4)) % 2;
+
+    J[0] = (std::get<1>(triple_1) - std::get<2>(triple_1)) % 2;
+    J[1] = (std::get<1>(triple_2) - std::get<2>(triple_2)) % 2;
+    J[2] = (std::get<1>(triple_3) - std::get<2>(triple_3)) % 2;
+    J[3] = (std::get<1>(triple_4) - std::get<2>(triple_4)) % 2;
+
+    B[0] = (std::get<2>(triple_1)) % 2;
+    B[1] = (std::get<2>(triple_2)) % 2;
+    B[2] = (std::get<2>(triple_3)) % 2;
+    B[3] = (std::get<2>(triple_4)) % 2;
+
+    char parity = 0;
+
+// In the following, addition becomes ^ and multiplication becomes &.
+
+// Start with the Io and Ao terms, as well as the diagonal term.
+#pragma unroll
+    for (int m = 0; m < 4; m++) {
+        parity ^= Io & (I[m] ^ A[m] ^ J[m] ^ B[m]);
+        parity ^= Ao & J[m];
+        parity ^= (I[m] ^ A[m]) & J[m];
+    }
+
+// Then the big double sum.
+#pragma unroll
+    for (int n = 0; n < 4; n++) {
+#pragma unroll
+        for (int m = n + 1; m < 4; m++) {
+            parity ^= I[n] & (I[m] ^ A[m] ^ B[m] ^ J[m]);
+            parity ^= A[n] & (J[m] ^ B[m]);
+            parity ^= (J[n] ^ B[n]) & B[m];
+        }
+    }
+
+    // Now, if we have odd parity, multiply by -1.
+    if (parity % 2 != 0) {
+        out *= -1;
+    }
+
     return out;
 }
 

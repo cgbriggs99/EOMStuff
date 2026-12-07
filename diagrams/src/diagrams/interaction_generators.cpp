@@ -70,7 +70,7 @@ void assign_Fia_t2_terms(int residual, int max_excitation, std::list<Diagram>* o
             continue;
         }
 
-        int term_order = 0; // 0 because it's a Fock element.
+        int term_order = 0;  // 0 because it's a Fock element.
 
         if (x == 1) {
             term_order += t1_order;
@@ -131,7 +131,7 @@ void assign_Wabcd_t2_terms(int residual, int max_excitation, std::list<Diagram>*
             continue;
         }
 
-        int term_order = 1; // 1 because it's a W element.
+        int term_order = 1;  // 1 because it's a W element.
 
         if (x == 1) {
             term_order += t1_order;
@@ -405,7 +405,7 @@ void assign_Wiabc_terms(int residual, int max_excitation, std::list<Diagram>* ou
     assign_Wiabc_t3_terms(residual, max_excitation, out, skip_t1, total_order, t1_order);
 }
 
-void assign_Wijak_t_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1, int total_order,
+void assign_Wijka_t_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1, int total_order,
                           int t1_order) {
     int term_order = residual + 1;
 
@@ -413,11 +413,11 @@ void assign_Wijak_t_terms(int residual, int max_excitation, std::list<Diagram>* 
         return;
     }
     if (max_excitation >= 2 && residual >= 1 && residual + 1 <= max_excitation) {
-        out->emplace_back(Wijak, std::make_tuple(residual + 1, 3, 1), zero_tuple, zero_tuple, zero_tuple);
+        out->emplace_back(Wijka, std::make_tuple(residual + 1, 3, 1), zero_tuple, zero_tuple, zero_tuple);
     }
 }
 
-void assign_Wijak_t2_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1, int total_order,
+void assign_Wijka_t2_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1, int total_order,
                            int t1_order) {
     for (int x = std::max(residual - max_excitation, (skip_t1) ? 2 : 1); x <= max_excitation; x++) {
         int y = residual - x + 1;
@@ -449,22 +449,22 @@ void assign_Wijak_t2_terms(int residual, int max_excitation, std::list<Diagram>*
         }
 
         if (x >= y) {
-            out->emplace_back(Wijak, std::make_tuple(x, 2, 1), std::make_tuple(y, 1, 0), zero_tuple, zero_tuple);
+            out->emplace_back(Wijka, std::make_tuple(x, 2, 1), std::make_tuple(y, 1, 0), zero_tuple, zero_tuple);
             if (x >= 2) {
-                out->emplace_back(Wijak, std::make_tuple(x, 2, 0), std::make_tuple(y, 1, 1), zero_tuple, zero_tuple);
+                out->emplace_back(Wijka, std::make_tuple(x, 2, 0), std::make_tuple(y, 1, 1), zero_tuple, zero_tuple);
             }
         }
 
         if (x > y) {
             if (y >= 2) {
-                out->emplace_back(Wijak, std::make_tuple(x, 1, 1), std::make_tuple(y, 2, 0), zero_tuple, zero_tuple);
+                out->emplace_back(Wijka, std::make_tuple(x, 1, 1), std::make_tuple(y, 2, 0), zero_tuple, zero_tuple);
             }
-            out->emplace_back(Wijak, std::make_tuple(x, 1, 0), std::make_tuple(y, 2, 1), zero_tuple, zero_tuple);
+            out->emplace_back(Wijka, std::make_tuple(x, 1, 0), std::make_tuple(y, 2, 1), zero_tuple, zero_tuple);
         }
     }
 }
 
-void assign_Wijak_t3_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1, int total_order,
+void assign_Wijka_t3_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1, int total_order,
                            int t1_order) {
     for (int x = (skip_t1) ? 2 : 1; x <= std::min(max_excitation, residual - (skip_t1) ? 3 : 1); x++) {
         for (int y = (skip_t1) ? 2 : 1; y <= std::min(x, residual - x - (skip_t1) ? 1 : 0); y++) {
@@ -503,30 +503,30 @@ void assign_Wijak_t3_terms(int residual, int max_excitation, std::list<Diagram>*
             }
 
             if (x >= y && y >= z) {
-                out->emplace_back(Wijak, std::make_tuple(x, 1, 1), std::make_tuple(y, 1, 0), std::make_tuple(z, 1, 0),
+                out->emplace_back(Wijka, std::make_tuple(x, 1, 1), std::make_tuple(y, 1, 0), std::make_tuple(z, 1, 0),
                                   zero_tuple);
             }
 
             if (x >= y && y > z) {
-                out->emplace_back(Wijak, std::make_tuple(x, 1, 0), std::make_tuple(y, 1, 0), std::make_tuple(z, 1, 1),
+                out->emplace_back(Wijka, std::make_tuple(x, 1, 0), std::make_tuple(y, 1, 0), std::make_tuple(z, 1, 1),
                                   zero_tuple);
             }
 
             if (x > y && y >= z) {
-                out->emplace_back(Wijak, std::make_tuple(x, 1, 0), std::make_tuple(y, 1, 1), std::make_tuple(z, 1, 0),
+                out->emplace_back(Wijka, std::make_tuple(x, 1, 0), std::make_tuple(y, 1, 1), std::make_tuple(z, 1, 0),
                                   zero_tuple);
             }
         }
     }
 }
 
-void assign_Wijak_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1, int total_order,
+void assign_Wijka_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1, int total_order,
                         int t1_order) {
-    assign_Wijak_t_terms(residual, max_excitation, out, skip_t1, total_order, t1_order);
+    assign_Wijka_t_terms(residual, max_excitation, out, skip_t1, total_order, t1_order);
 
-    assign_Wijak_t2_terms(residual, max_excitation, out, skip_t1, total_order, t1_order);
+    assign_Wijka_t2_terms(residual, max_excitation, out, skip_t1, total_order, t1_order);
 
-    assign_Wijak_t3_terms(residual, max_excitation, out, skip_t1, total_order, t1_order);
+    assign_Wijka_t3_terms(residual, max_excitation, out, skip_t1, total_order, t1_order);
 }
 
 void assign_Wabic_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1, int total_order,
@@ -545,7 +545,7 @@ void assign_Wabic_terms(int residual, int max_excitation, std::list<Diagram>* ou
     }
 }
 
-void assign_Waijk_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1, int total_order,
+void assign_Wiajk_terms(int residual, int max_excitation, std::list<Diagram>* out, bool skip_t1, int total_order,
                         int t1_order) {
     int term_order = residual - 1;
 
@@ -557,7 +557,7 @@ void assign_Waijk_terms(int residual, int max_excitation, std::list<Diagram>* ou
         return;
     }
     if (residual - 1 <= max_excitation && !(residual == 2 && skip_t1) && residual >= 2) {
-        out->emplace_back(Wajik, std::make_tuple(residual - 1, 1, 0), zero_tuple, zero_tuple, zero_tuple);
+        out->emplace_back(Wjaik, std::make_tuple(residual - 1, 1, 0), zero_tuple, zero_tuple, zero_tuple);
     }
 }
 

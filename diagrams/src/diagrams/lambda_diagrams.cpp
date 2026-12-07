@@ -164,7 +164,7 @@ void assign_lWijak_terms(int residual, int max_excitation, std::list<LambdaDiagr
 
 void assign_lWabic_terms(int residual, int max_excitation, std::list<LambdaDiagram> *out, bool skip_t1, int total_order, int t1_order);
 
-void assign_lWaijk_terms(int residual, int max_excitation, std::list<LambdaDiagram> *out, bool skip_t1, int total_order, int t1_order);
+void assign_lWiajk_terms(int residual, int max_excitation, std::list<LambdaDiagram> *out, bool skip_t1, int total_order, int t1_order);
 
 void assign_lWijab_t_terms(int residual, int max_excitation, std::list<LambdaDiagram> *out, bool skip_t1, int total_order, int t1_order);
 
