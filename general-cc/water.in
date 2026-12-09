@@ -41,17 +41,19 @@ set CCENERGY {
 }
 
 set GENERAL_CC {
-    METHOD lccsd
+    METHOD ccd
     PRINT 2
     T1_TRANSFORM False
-    DIIS_T1 False
-    DIIS_T2 False
+    DIIS_T1 True
+    DIIS_T2 True
     E_CONVERGENCE 1e-10
 }
 
 set basis cc-pVDZ
 
-E_expected = energy("lccsd")
+E_expected = energy("lccd")
+
+print(f"Expected: {E_expected}")
 
 E_obtained = energy("general_cc")
 

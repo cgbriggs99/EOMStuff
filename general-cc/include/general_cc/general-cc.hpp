@@ -33,7 +33,7 @@ namespace psi {
 namespace general_cc {
 
 // How large the blocks should be when reading in disk tensors.
-constexpr int block_size = 512;
+constexpr int default_block_size = 512;
 
 namespace detail {
 struct PSI_API FullIntegrals {
@@ -48,10 +48,10 @@ struct PSI_API FullIntegrals {
     // W_ab_x_cd_x = <ab||cd> t1
     // W_x_kl_x_ij = <ij||kl> t1
     // W_x_x_ab_ij = <ij||ab> t1
-    // W_ab_i_c_x = <ab||ic>
-    // W_a_jk_x_i = <ia||jk>
+    // W_ab_i_c_x = <ab||ic> t1
+    // W_a_jk_x_i = <ia||jk> t1
     // W_a_x_bc_i = <ia||bc> t1
-    // W_x_k_a_ij = <ij||ak> t1
+    // W_x_k_a_ij = <ij||ka> t1
     // W_a_j_b_i = <ia||jb> t1
 
     // Indices as given are sorted for optimality, not correspondence to the theory.
@@ -127,6 +127,33 @@ class PSI_API GeneralCC : public Wavefunction {
     void contract_Fai(einsums::DiskTensor<double, 4>* out) const;
 
     void contract_Wabij(einsums::DiskTensor<double, 4>* out) const;
+
+    void t1_W_ab_ij_x_x(const einsums::Tensor<signed char, 2>& oo_mults, const einsums::Tensor<ptrdiff_t, 2>& oo_inds,
+                        const einsums::Tensor<signed char, 2>& vv_mults, const einsums::Tensor<ptrdiff_t, 2>& vv_inds);
+
+    void t1_W_ab_x_cd_x(const einsums::Tensor<signed char, 2>& oo_mults, const einsums::Tensor<ptrdiff_t, 2>& oo_inds,
+                        const einsums::Tensor<signed char, 2>& vv_mults, const einsums::Tensor<ptrdiff_t, 2>& vv_inds);
+    void t1_W_x_kl_x_ij(const einsums::Tensor<signed char, 2>& oo_mults, const einsums::Tensor<ptrdiff_t, 2>& oo_inds,
+                        const einsums::Tensor<signed char, 2>& vv_mults, const einsums::Tensor<ptrdiff_t, 2>& vv_inds);
+    void t1_W_ab_i_c_x(const einsums::Tensor<signed char, 2>& oo_mults, const einsums::Tensor<ptrdiff_t, 2>& oo_inds,
+                       const einsums::Tensor<signed char, 2>& vv_mults, const einsums::Tensor<ptrdiff_t, 2>& vv_inds);
+    void t1_W_a_jk_x_i(const einsums::Tensor<signed char, 2>& oo_mults, const einsums::Tensor<ptrdiff_t, 2>& oo_inds,
+                       const einsums::Tensor<signed char, 2>& vv_mults, const einsums::Tensor<ptrdiff_t, 2>& vv_inds);
+    void t1_W_a_x_bc_i(const einsums::Tensor<signed char, 2>& oo_mults, const einsums::Tensor<ptrdiff_t, 2>& oo_inds,
+                       const einsums::Tensor<signed char, 2>& vv_mults, const einsums::Tensor<ptrdiff_t, 2>& vv_inds);
+    void t1_W_x_k_a_ij(const einsums::Tensor<signed char, 2>& oo_mults, const einsums::Tensor<ptrdiff_t, 2>& oo_inds,
+                       const einsums::Tensor<signed char, 2>& vv_mults, const einsums::Tensor<ptrdiff_t, 2>& vv_inds);
+    void t1_W_a_j_b_i(const einsums::Tensor<signed char, 2>& oo_mults, const einsums::Tensor<ptrdiff_t, 2>& oo_inds,
+                      const einsums::Tensor<signed char, 2>& vv_mults, const einsums::Tensor<ptrdiff_t, 2>& vv_inds);
+
+    void t1_Fij(const einsums::Tensor<signed char, 2>& oo_mults, const einsums::Tensor<ptrdiff_t, 2>& oo_inds,
+                const einsums::Tensor<signed char, 2>& vv_mults, const einsums::Tensor<ptrdiff_t, 2>& vv_inds);
+    void t1_Fab(const einsums::Tensor<signed char, 2>& oo_mults, const einsums::Tensor<ptrdiff_t, 2>& oo_inds,
+                const einsums::Tensor<signed char, 2>& vv_mults, const einsums::Tensor<ptrdiff_t, 2>& vv_inds);
+    void t1_Fai(const einsums::Tensor<signed char, 2>& oo_mults, const einsums::Tensor<ptrdiff_t, 2>& oo_inds,
+                const einsums::Tensor<signed char, 2>& vv_mults, const einsums::Tensor<ptrdiff_t, 2>& vv_inds);
+    void t1_Fia(const einsums::Tensor<signed char, 2>& oo_mults, const einsums::Tensor<ptrdiff_t, 2>& oo_inds,
+                const einsums::Tensor<signed char, 2>& vv_mults, const einsums::Tensor<ptrdiff_t, 2>& vv_inds);
 
     void contract_interaction(diagram::triplet const& amps_spec, diagram::Interaction interaction,
                               einsums::DiskTensor<double, 4>* out, int denominator) const;
@@ -244,69 +271,173 @@ class PSI_API GeneralCCn : public GeneralCC {
 };
 
 namespace detail {
-template <size_t Rank1, size_t Rank2>
-void cache_view(std::unique_ptr<einsums::DiskView<double, Rank1, Rank2>>* current, einsums::Dim<Rank2>* cache_offset,
-                einsums::DiskTensor<double, Rank2>& parent, einsums::Dim<Rank2> const& position) {
-    einsums::Dim<Rank2> begin, end;
+template <typename T, size_t Rank, size_t block_size = default_block_size>
+void cache_view(std::unique_ptr<einsums::DiskView<T, Rank, Rank>>* current, einsums::Dim<Rank>* cache_offset,
+                einsums::DiskTensor<T, Rank>& parent, einsums::Dim<Rank> const& position) {
+    einsums::Dim<Rank> begin, end;
 
 #pragma unroll
-    for (size_t i = 0; i < Rank2; i++) {
+    for (size_t i = 0; i < Rank; i++) {
         begin[i] = block_size * (position[i] / block_size);
-        end[i] = std::min(static_cast<size_t>(parent.dim(i)), static_cast<size_t>(begin[i] + position[i] % block_size));
+        end[i] = std::min(static_cast<size_t>(parent.dim(i)), static_cast<size_t>(begin[i] + block_size));
     }
 
     bool update_cache = !*current;
 
-    if (cache_offset != nullptr) {
+    if (cache_offset != nullptr && !update_cache) {
 #pragma unroll
-        for (size_t i = 0; i < Rank2; i++) {
+        for (size_t i = 0; i < Rank; i++) {
             update_cache = update_cache || (*cache_offset)[i] != begin[i];
         }
     }
 
     if (update_cache) {
-        std::array<einsums::Range, Rank2> ranges;
+        einsums::Dim<Rank> dims;
+        einsums::Count<Rank> counts;
+        einsums::Offset<Rank> offsets;
 
 #pragma unroll
-        for (size_t i = 0; i < Rank2; i++) {
-            ranges[i] = einsums::Range{begin[i], end[i]};
+        for (size_t i = 0; i < Rank; i++) {
+            dims[i] = end[i] - begin[i];
+            counts[i] = dims[i];
+            offsets[i] = begin[i];
         }
 
-        *current = std::make_unique<einsums::DiskView<double, Rank1, Rank2>>(std::move(std::apply(parent, ranges)));
+        *current = std::make_unique<einsums::DiskView<T, Rank, Rank>>(parent, dims, counts, offsets, parent.strides());
+
+        if (cache_offset) {
+            for (int i = 0; i < Rank; i++) {
+                (*cache_offset)[i] = offsets[i];
+            }
+        }
     }
 }
 
-template <size_t Rank1, size_t Rank2>
-void cache_view(std::unique_ptr<einsums::DiskView<double, Rank1, Rank2>> const* current,
-                einsums::Dim<Rank2>* cache_offset, einsums::DiskTensor<double, Rank2> const& parent,
-                einsums::Dim<Rank2> const& position) {
-    einsums::Dim<Rank2> begin, end;
+template <typename T, size_t Rank, size_t block_size = default_block_size>
+void cache_view(std::unique_ptr<einsums::DiskView<T, Rank, Rank>>* current, einsums::Dim<Rank>* cache_offset,
+                einsums::DiskTensor<T, Rank> const& parent, einsums::Dim<Rank> const& position) {
+    einsums::Dim<Rank> begin, end;
 
 #pragma unroll
-    for (size_t i = 0; i < Rank2; i++) {
+    for (size_t i = 0; i < Rank; i++) {
         begin[i] = block_size * (position[i] / block_size);
-        end[i] = std::min(static_cast<size_t>(parent.dim(i)), static_cast<size_t>(begin[i] + position[i] % block_size));
+        end[i] = std::min(static_cast<size_t>(parent.dim(i)), static_cast<size_t>(begin[i] + block_size));
     }
 
     bool update_cache = !*current;
 
-    if (cache_offset != nullptr) {
+    if (cache_offset != nullptr && !update_cache) {
 #pragma unroll
-        for (size_t i = 0; i < Rank2; i++) {
+        for (size_t i = 0; i < Rank; i++) {
             update_cache = update_cache || (*cache_offset)[i] != begin[i];
         }
     }
 
     if (update_cache) {
-        std::array<einsums::Range, Rank2> ranges;
+        einsums::Dim<Rank> dims;
+        einsums::Count<Rank> counts;
+        einsums::Offset<Rank> offsets;
 
 #pragma unroll
-        for (size_t i = 0; i < Rank2; i++) {
-            ranges[i] = einsums::Range{begin[i], end[i]};
+        for (size_t i = 0; i < Rank; i++) {
+            dims[i] = end[i] - begin[i];
+            counts[i] = dims[i];
+            offsets[i] = begin[i];
         }
 
-        *current =
-            std::make_unique<einsums::DiskView<double, Rank1, Rank2> const>(std::move(std::apply(parent, ranges)));
+        *current = std::make_unique<einsums::DiskView<T, Rank, Rank>>(parent, dims, counts, offsets, parent.strides());
+
+        if (cache_offset) {
+            for (int i = 0; i < Rank; i++) {
+                (*cache_offset)[i] = offsets[i];
+            }
+        }
+    }
+}
+
+template <typename T, size_t Rank>
+void cache_view_tuned(std::unique_ptr<einsums::DiskView<T, Rank, Rank>>* current, einsums::Dim<Rank>* cache_offset,
+                      einsums::DiskTensor<T, Rank>& parent, einsums::Dim<Rank> const& position,
+                      const einsums::Dim<Rank>& block_sizes) {
+    einsums::Dim<Rank> begin, end;
+
+#pragma unroll
+    for (size_t i = 0; i < Rank; i++) {
+        begin[i] = block_sizes[i] * (position[i] / block_sizes[i]);
+        end[i] = std::min(static_cast<size_t>(parent.dim(i)), static_cast<size_t>(begin[i] + block_sizes[i]));
+    }
+
+    bool update_cache = !*current;
+
+    if (cache_offset != nullptr && !update_cache) {
+#pragma unroll
+        for (size_t i = 0; i < Rank; i++) {
+            update_cache = update_cache || (*cache_offset)[i] != begin[i];
+        }
+    }
+
+    if (update_cache) {
+        einsums::Dim<Rank> dims;
+        einsums::Count<Rank> counts;
+        einsums::Offset<Rank> offsets;
+
+#pragma unroll
+        for (size_t i = 0; i < Rank; i++) {
+            dims[i] = end[i] - begin[i];
+            counts[i] = dims[i];
+            offsets[i] = begin[i];
+        }
+
+        *current = std::make_unique<einsums::DiskView<T, Rank, Rank>>(parent, dims, counts, offsets, parent.strides());
+
+        if (cache_offset) {
+            for (int i = 0; i < Rank; i++) {
+                (*cache_offset)[i] = offsets[i];
+            }
+        }
+    }
+}
+
+template <typename T, size_t Rank>
+void cache_view_tuned(std::unique_ptr<einsums::DiskView<T, Rank, Rank>>* current, einsums::Dim<Rank>* cache_offset,
+                      const einsums::DiskTensor<T, Rank>& parent, einsums::Dim<Rank> const& position,
+                      const einsums::Dim<Rank>& block_sizes) {
+    einsums::Dim<Rank> begin, end;
+
+#pragma unroll
+    for (size_t i = 0; i < Rank; i++) {
+        begin[i] = block_sizes[i] * (position[i] / block_sizes[i]);
+        end[i] = std::min(static_cast<size_t>(parent.dim(i)), static_cast<size_t>(begin[i] + block_sizes[i]));
+    }
+
+    bool update_cache = !*current;
+
+    if (cache_offset != nullptr && !update_cache) {
+#pragma unroll
+        for (size_t i = 0; i < Rank; i++) {
+            update_cache = update_cache || (*cache_offset)[i] != begin[i];
+        }
+    }
+
+    if (update_cache) {
+        einsums::Dim<Rank> dims;
+        einsums::Count<Rank> counts;
+        einsums::Offset<Rank> offsets;
+
+#pragma unroll
+        for (size_t i = 0; i < Rank; i++) {
+            dims[i] = end[i] - begin[i];
+            counts[i] = dims[i];
+            offsets[i] = begin[i];
+        }
+
+        *current = std::make_unique<einsums::DiskView<T, Rank, Rank>>(parent, dims, counts, offsets, parent.strides());
+
+        if (cache_offset) {
+            for (int i = 0; i < Rank; i++) {
+                (*cache_offset)[i] = offsets[i];
+            }
+        }
     }
 }
 }  // namespace detail

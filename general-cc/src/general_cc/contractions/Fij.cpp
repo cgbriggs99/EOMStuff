@@ -28,8 +28,8 @@ void GeneralCC::contract_Fij(diagram::triplet const& amps_spec, einsums::DiskTen
     }
 
     // The only pattern we can use is X11.
-    int const order = std::get<0>(amps_spec);
-    if (std::get<1>(amps_spec) != 1 || std::get<2>(amps_spec) != 0) {
+    int const order = amps_spec.amplitude;
+    if (amps_spec.connections != 1 || amps_spec.particles != 0) {
         EINSUMS_THROW_EXCEPTION(std::runtime_error, "The Fij term needs to only have one internal hole line.");
     }
 
@@ -55,7 +55,7 @@ void GeneralCC::contract_Fij(diagram::triplet const& amps_spec, einsums::DiskTen
         Dim<4> out_cache_pos;
 
         for (size_t A = 0; A < num_A; A++) {
-            size_t const view_A = A % block_size;
+            size_t const view_A = A % default_block_size;
             for (size_t It = 0; It < num_It; It++) {
                 temp_o.zero();
 
@@ -65,7 +65,7 @@ void GeneralCC::contract_Fij(diagram::triplet const& amps_spec, einsums::DiskTen
                     }
 
                     size_t const L = occ_inds(J, It);
-                    size_t const view_L = L % block_size;
+                    size_t const view_L = L % default_block_size;
 
                     // Cache the T tensor.
                     detail::cache_view(&t_cache, &cache_pos, *tn_amps_[order - 2], Dim<2>{A, L});
@@ -73,7 +73,7 @@ void GeneralCC::contract_Fij(diagram::triplet const& amps_spec, einsums::DiskTen
                     auto const& t_tensor = t_cache->get();
 
                     // Compute the element.
-                    temp_o(J) = occ_mult(J, It) * t_tensor(A, L);
+                    temp_o(J) = occ_mult(J, It) * t_tensor(view_A, view_L);
                 }
 
                 for (size_t Io = 0; Io < nocc_; Io++) {
@@ -82,7 +82,7 @@ void GeneralCC::contract_Fij(diagram::triplet const& amps_spec, einsums::DiskTen
                     }
                     size_t const In = occ_inds(Io, It);
 
-                    size_t const In_view = In % block_size;
+                    size_t const In_view = In % default_block_size;
 
                     detail::cache_view(&out_cache, &out_cache_pos, *out, Dim<4>{A, In, 0, 0});
 

@@ -56,7 +56,7 @@ void GeneralCC::contract_Fia(diagram::triplet const& amps_spec, einsums::DiskTen
 
                     F.zero();
 
-                    if (std::get<0>(amps_spec) == 1) {
+                    if (amps_spec.amplitude == 1) {
                         for (size_t j = 0; j < num_J; j++) {
                             if (L_mult(j, it) == 0) {
                                 continue;
@@ -76,7 +76,7 @@ void GeneralCC::contract_Fia(diagram::triplet const& amps_spec, einsums::DiskTen
                                 continue;
                             }
 
-                            auto tn_view = (*tn_amps_[std::get<0>(amps_spec) - 2])(All, L_index(j, it));
+                            auto tn_view = (*tn_amps_[amps_spec.amplitude - 2])(All, L_index(j, it));
                             auto& tn_tensor = tn_view.get();
 
                             for (size_t b = 0; b < num_B; b++) {
@@ -122,13 +122,13 @@ void GeneralCC::contract_Fia(diagram::triplet const& amps_spec, einsums::DiskTen
                     auto& F = F_list[omp_get_thread_num()];
                     F.zero();
 
-                    if (std::get<0>(amps_spec) == 1) {
+                    if (amps_spec.amplitude == 1) {
                         for (size_t j = 0; j < num_J; j++) {
                             F(j) = (*t1_amps_)(at, j);
                         }
 
                     } else {
-                        auto tn_view = (*tn_amps_[std::get<0>(amps_spec) - 2])(at, All);
+                        auto tn_view = (*tn_amps_[amps_spec.amplitude - 2])(at, All);
                         auto& tn_tensor = tn_view.get();
                         for (size_t j = 0; j < num_J; j++) {
                             if (L_mult(j, it) == 0) {
@@ -173,13 +173,13 @@ void GeneralCC::contract_Fia(diagram::triplet const& amps_spec, einsums::DiskTen
                 auto& F = F_list[omp_get_thread_num()];
                 F.zero();
 
-                if (std::get<0>(amps_spec) == 1) {
+                if (amps_spec.amplitude == 1) {
                     for (size_t b = 0; b < num_B; b++) {
                         F(b) = (*t1_amps_)(b, it);
                     }
 
                 } else {
-                    auto tn_view = (*tn_amps_[std::get<0>(amps_spec) - 2])(All, it);
+                    auto tn_view = (*tn_amps_[amps_spec.amplitude - 2])(All, it);
                     auto& tn_tensor = tn_view.get();
 
                     for (size_t b = 0; b < num_B; b++) {

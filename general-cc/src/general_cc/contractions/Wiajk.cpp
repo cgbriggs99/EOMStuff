@@ -48,8 +48,9 @@ void GeneralCC::contract_Wiajk(diagram::triplet const& amps_spec, DiskTensor<dou
             outfile->Printf("Integral dims: (%zu, %zu, %zu, %zu)\n", integral->dim(0), integral->dim(1),
                             integral->dim(2), integral->dim(3));
             outfile->Printf("Output dims: (%zu, %zu, %zu, %zu)\n", out->dim(0), out->dim(1), out->dim(2), out->dim(3));
-            outfile->Printf("Triplet: (%d, %d, %d)\n", std::get<0>(amps_spec), std::get<1>(amps_spec),
-                            std::get<2>(amps_spec));
+            outfile->Printf("Triplet: ");
+            outfile->Printf(diagram::triple_raw_string(amps_spec));
+            outfile->Printf("\n");
             outfile->Printf("Denominator: %d\n", denominator);
         }
 
@@ -78,7 +79,7 @@ void GeneralCC::contract_Wiajk(diagram::triplet const& amps_spec, DiskTensor<dou
 
                     F.zero();
 
-                    if (std::get<0>(amps_spec) == 1) {
+                    if (amps_spec.amplitude == 1) {
                         for (size_t j = 0; j < num_J; j++) {
                             if (L_mult(j, it) == 0) {
                                 continue;
@@ -87,7 +88,7 @@ void GeneralCC::contract_Wiajk(diagram::triplet const& amps_spec, DiskTensor<dou
                             F(j) = L_mult(j, it) * (*t1_amps_)(at, L_index(j, it));
                         }
                     } else {
-                        auto tn_view = (*tn_amps_[std::get<0>(amps_spec) - 2])(at, All);
+                        auto tn_view = (*tn_amps_[amps_spec.amplitude - 2])(at, All);
                         auto& tn_tensor = tn_view.get();
                         for (size_t j = 0; j < num_J; j++) {
                             if (L_mult(j, it) == 0) {

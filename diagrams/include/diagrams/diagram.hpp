@@ -17,7 +17,55 @@
 
 namespace diagram {
 
-using triplet = std::tuple<signed short, unsigned char, unsigned char>;
+// using triplet = std::tuple<signed short, unsigned char, unsigned char>;
+
+enum Amplitude : uint8_t {
+    T = 0,       // T amplitude. There can be up to 4 of these, and they all must be connected to the operator.
+    LAMBDA = 1,  // Lambda amplitudes. There can only be one of these, and there is no restriction on connectivity.
+    R = 2,       // Right EOM amplitude. There can only be one of these. It can take the place of a T amplitude.
+    L = 3,       // Left EOM amplitude. Same restrictions as the lambda amplitudes.
+    L_MASK =
+        1,  // Use this as a mask to check if an amplitude is a relaxation. That is, if it is a Lambda or L amplitude.
+    EOM_MASK =
+        2  // Use this as a mask to check if an amplitude is for an EOM theory. That is, if it is an L or R amplitude.
+};
+
+struct triplet final {
+   public:
+    constexpr triplet(short value) noexcept {
+        amp_type = static_cast<Amplitude>(value >> 14);
+        amplitude = (value >> 8) & 0x3f;
+        connections = (value >> 4) & 0xf;
+        particles = value & 0xf;
+    }
+
+    constexpr triplet(Amplitude amp_type, unsigned char amplitude, unsigned char connections,
+                      unsigned char particles) noexcept
+        : amp_type{amp_type}, amplitude{amplitude}, connections{connections}, particles{particles} {}
+
+    constexpr triplet(unsigned char amplitude, unsigned char connections, unsigned char particles) noexcept
+        : triplet(Amplitude::T, amplitude, connections, particles) {}
+
+    Amplitude amp_type : 2;  // The type of amplitude.
+    unsigned char amplitude : 6;
+    unsigned char connections
+        : 4;                      // For two-body operators, we can have up to 4. The larger width is for data packing.
+    unsigned char particles : 4;  // Number of particle lines. Can be up to 2, unless there is only one connection.
+
+    constexpr int external_particles() const noexcept { return amplitude - particles; }
+
+    constexpr int external_holes() const noexcept { return amplitude - connections + particles; }
+
+    constexpr int internal_particles() const noexcept { return particles; }
+
+    constexpr int internal_holes() const noexcept { return connections - particles; }
+
+    constexpr bool validate() const noexcept {
+        return (connections >= particles) && (amplitude >= particles) && (amplitude >= connections - particles);
+    }
+};
+
+static_assert(sizeof(triplet) == 2, "The triplet struct is being realigned!");
 
 void triple_string(triplet const& triple, int start_i, int start_a, int start_m, int start_e,
                    std::ostringstream& stream);
@@ -29,6 +77,10 @@ void triple_string_latex(triplet const& triple, int start_i, int start_a, int st
 
 [[nodiscard]] std::string triple_string_latex(triplet const& triple, int start_i, int start_a, int start_m,
                                               int start_e);
+
+void triple_raw_string(const triplet& triple, std::ostringstream& stream);
+
+[[nodiscard]] std::string triple_raw_string(const triplet& triple);
 
 enum Interaction : unsigned char {
     Fab = 0,     // f_ab
@@ -63,8 +115,8 @@ void increment_interaction_params(Interaction interaction, int* i_start, int* a_
 // Based on the work of Kallay and Surjan.
 class Diagram {
    public:
-    constexpr Diagram(Interaction interaction, triplet const& t1, triplet const& t2 = {0, 0, 0},
-                      triplet const& t3 = {0, 0, 0}, triplet const& t4 = {0, 0, 0}) noexcept
+    constexpr Diagram(Interaction interaction, triplet const& t1, triplet const& t2 = {Amplitude::T, 0, 0, 0},
+                      triplet const& t3 = {Amplitude::T, 0, 0, 0}, triplet const& t4 = {Amplitude::T, 0, 0, 0}) noexcept
         : interaction{interaction}, triple_1{t1}, triple_2{t2}, triple_3{t3}, triple_4{t4} {}
 
     constexpr Interaction get_interaction() const noexcept { return interaction; }
@@ -117,7 +169,7 @@ class Diagram {
                 break;
         }
 
-        return out + std::get<0>(triple_1) + std::get<0>(triple_2) + std::get<0>(triple_3) + std::get<0>(triple_4);
+        return out + triple_1.amplitude + triple_2.amplitude + triple_3.amplitude + triple_4.amplitude;
     }
 
     int factor_denominator() const noexcept;
@@ -132,8 +184,8 @@ class Diagram {
 };
 
 constexpr bool operator==(triplet const& left, triplet const& right) {
-    return std::get<0>(left) == std::get<0>(right) && std::get<1>(left) == std::get<1>(right) &&
-           std::get<2>(left) == std::get<2>(right);
+    return left.amp_type == right.amp_type && left.amplitude == right.amplitude &&
+           left.connections == right.connections && left.particles == right.particles;
 }
 
 constexpr bool operator==(Diagram const& left, Diagram const& right) {
@@ -181,7 +233,7 @@ class FactoredDiagram {
 
     std::list<Diagram> leaves_;
 
-    triplet curr_triple_{0, 0, 0};
+    triplet curr_triple_{Amplitude::T, 0, 0, 0};
     int level_{0};
 };
 // class LambdaDiagram {

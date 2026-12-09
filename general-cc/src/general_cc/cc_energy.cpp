@@ -50,22 +50,21 @@ double GeneralCC::compute_energy() {
     std::shared_ptr<DIISMethod<einsums::Tensor<double, 2>, einsums::Tensor<double, 2>>> diis_both{nullptr};
 
     std::shared_ptr<einsums::Tensor<double, 2>> prev_t1{nullptr}, prev_t2{nullptr};
+    if (t1_amps_) {
+        prev_t1 = std::make_shared<einsums::Tensor<double, 2>>("previous t1", nvirt_, nocc_);
+        prev_t1->zero();
+    }
+    prev_t2 = std::make_shared<einsums::Tensor<double, 2>>("previous t2", tn_amps_[0]->dim(0), tn_amps_[0]->dim(1));
+    prev_t2->zero();
 
     if (t1_amps_ != nullptr && tn_amps_.size() > 0 && diis_t1_ && diis_t2_ && diis_vectors_ > 0) {
         diis_both =
             std::make_shared<CombinedDIIS<einsums::Tensor<double, 2>, einsums::Tensor<double, 2>>>(diis_vectors_, 1);
-        prev_t1 = std::make_shared<einsums::Tensor<double, 2>>("previous t1", nvirt_, nocc_);
-        prev_t2 = std::make_shared<einsums::Tensor<double, 2>>("previous t2", tn_amps_[0]->dim(0), tn_amps_[0]->dim(1));
-        prev_t1->zero();
-        prev_t2->zero();
+
     } else if (t1_amps_ != nullptr && diis_t1_ && diis_vectors_ > 0) {
         diis_t1 = std::make_shared<CombinedDIIS<einsums::Tensor<double, 2>>>(diis_vectors_, 1);
-        prev_t1 = std::make_shared<einsums::Tensor<double, 2>>("previous t1", nvirt_, nocc_);
-        prev_t1->zero();
     } else if (tn_amps_.size() > 0 && diis_t2_ && diis_vectors_ > 0) {
         diis_t2 = std::make_shared<CombinedDIIS<einsums::Tensor<double, 2>>>(diis_vectors_, 1);
-        prev_t2 = std::make_shared<einsums::Tensor<double, 2>>("previous t2", tn_amps_[0]->dim(0), tn_amps_[0]->dim(1));
-        prev_t2->zero();
     }
 
     outfile->Printf("Calculating MP2 energy.\n");
@@ -74,8 +73,10 @@ double GeneralCC::compute_energy() {
 
     outfile->Printf("MP2 Energy: %.16lf\nStarting CC iterations.\n\n", energy);
 
-    outfile->Printf("Iter    Energy                  Difference              T1 diagnostic           \n");
-    outfile->Printf("--------------------------------------------------------------------------------\n");
+    outfile->Printf(
+        "Iter    Energy                  Difference              RMSD                   T1 diagnostic           \n");
+    outfile->Printf(
+        "-------------------------------------------------------------------------------------------------------\n");
 
     do {
         prev_energy = energy;
@@ -84,10 +85,8 @@ double GeneralCC::compute_energy() {
             *prev_t1 = *t1_amps_;
         }
 
-        if (prev_t2) {
-            tensor_algebra::permute(Indices{index::a, index::i}, prev_t2.get(), Indices{index::a, index::i},
-                                    (*tn_amps_[0])(All, All).get());
-        }
+        tensor_algebra::permute(Indices{index::a, index::i}, prev_t2.get(), Indices{index::a, index::i},
+                                (*tn_amps_[0])(All, All).get());
 
         for (int i = 0; i < residual_expressions_.size(); i++) {
             log(3, "Contracting level %d residuals.\n", i + 1);
@@ -121,27 +120,39 @@ double GeneralCC::compute_energy() {
         log(3, "Calculating the energy for the current iteration.\n");
         // Update the energy. Does not depend on the T1-transformed integrals, so do this first.
         energy = compute_iteration_energy();
+        log(3, "Calculating the root-mean-squared difference between the current and previous t1 and t2 amplitudes.\n");
 
-        outfile->Printf("%5d   %.16lf    %16le    %.16lf\n", cycles, energy, energy - prev_energy, t1_diagnostic());
+        double rmsd = 0.0;
+
+        auto t2_view = (*tn_amps_[0])(All, All);
+        auto& t2_amps = t2_view.get();
+        *prev_t2 -= t2_amps;
+
+        tensor_algebra::einsum(0.0, Indices{}, &rmsd, 1.0 / (prev_t2->dim(0) * prev_t2->dim(1)),
+                               Indices{index::A, index::I}, *prev_t2, Indices{index::A, index::I}, *prev_t2);
+
+        if (t1_amps_) {
+            *prev_t1 -= *t1_amps_;
+
+            tensor_algebra::einsum(1.0, Indices{}, &rmsd, 1.0 / (prev_t1->dim(0) * prev_t1->dim(1)),
+                                   Indices{index::A, index::I}, *prev_t1, Indices{index::A, index::I}, *prev_t1);
+        }
+
+        rmsd = std::sqrt(rmsd);
+
+        outfile->Printf("%5d   %.16lf    %16le    %.16le    %.16lf\n", cycles, energy, energy - prev_energy, rmsd,
+                        t1_diagnostic());
 
         if (diis_both != nullptr) {
             log(3, "Extrapolating using DIIS with the t1 and t2 amplitudes.\n");
-            *prev_t1 -= *t1_amps_;
-            auto t2_view = (*tn_amps_[0])(All, All);
-            auto& t2_amps = t2_view.get();
-            *prev_t2 -= t2_amps;
             diis_both->add_vector(*t1_amps_, t2_amps, *prev_t1, *prev_t2);
             diis_both->compute_vector(*t1_amps_, t2_amps);
         } else if (diis_t1 != nullptr) {
             log(3, "Extrapolating using DIIS with the t1 amplitudes.\n");
-            *prev_t1 -= *t1_amps_;
             diis_t1->add_vector(*t1_amps_, *prev_t1);
             diis_t1->compute_vector(*t1_amps_);
         } else if (diis_t2 != nullptr) {
             log(3, "Extrapolating using DIIS with the t2 amplitudes.\n");
-            auto t2_view = (*tn_amps_[0])(All, All);
-            auto& t2_amps = t2_view.get();
-            *prev_t2 -= t2_amps;
             diis_t2->add_vector(t2_amps, *prev_t2);
             diis_t2->compute_vector(t2_amps);
         }

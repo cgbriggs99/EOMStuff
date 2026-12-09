@@ -33,31 +33,32 @@ void GeneralCC::resolvent_contract(int num_inds, DiskTensor<double, 2>* residual
 
     log(3, "Updating %zu by %zu amplitudes.\n", num_A, num_I);
 
-    for (size_t A_block = 0; A_block < num_A / block_size; A_block++) {
-        const OrbitString start_A_string{A_block * block_size, static_cast<unsigned short>(num_inds),
+    for (size_t A_block = 0; A_block < num_A / default_block_size; A_block++) {
+        const OrbitString start_A_string{A_block * default_block_size, static_cast<unsigned short>(num_inds),
                                          static_cast<unsigned short>(nvirt_), OrbitString::ALPHA};
         if (print_ >= 3) {
             outfile->Printf("1: Updating block starting at virtual %s\n", start_A_string.to_string().c_str());
         }
-        for (size_t I_block = 0; I_block < num_I / block_size; I_block++) {
-            auto res_view = (*residual)(Range{A_block * block_size, (A_block + 1) * block_size},
-                                        Range{I_block * block_size, (I_block + 1) * block_size});
+        for (size_t I_block = 0; I_block < num_I / default_block_size; I_block++) {
+            auto res_view = (*residual)(Range{A_block * default_block_size, (A_block + 1) * default_block_size},
+                                        Range{I_block * default_block_size, (I_block + 1) * default_block_size});
 
             auto& res_tensor = res_view.get();
 
-            auto inter_view = intermediate(Range{A_block * block_size, (A_block + 1) * block_size},
-                                           Range{I_block * block_size, (I_block + 1) * block_size}, 0, 0);
+            auto inter_view =
+                intermediate(Range{A_block * default_block_size, (A_block + 1) * default_block_size},
+                             Range{I_block * default_block_size, (I_block + 1) * default_block_size}, 0, 0);
 
             auto& inter_tensor = inter_view.get();
 
-            const OrbitString start_I_string{I_block * block_size, static_cast<unsigned short>(num_inds),
+            const OrbitString start_I_string{I_block * default_block_size, static_cast<unsigned short>(num_inds),
                                              static_cast<unsigned short>(nocc_), OrbitString::ALPHA};
 
             if (print_ >= 3) {
                 outfile->Printf("2: Updating block starting at occupied %s\n", start_I_string.to_string().c_str());
             }
             OrbitString A_string = start_A_string;
-            for (size_t A = 0; A < block_size; A++) {
+            for (size_t A = 0; A < default_block_size; A++) {
                 OrbitString I_string = start_I_string;
 
                 double virt_denom = 0;
@@ -65,7 +66,7 @@ void GeneralCC::resolvent_contract(int num_inds, DiskTensor<double, 2>* residual
                     virt_denom -= mo_energies_v_->subscript(A_string[p]);
                 }
 
-                for (size_t I = 0; I < block_size; I++) {
+                for (size_t I = 0; I < default_block_size; I++) {
                     double denom = virt_denom;
 
                     for (int p = 0; p < num_inds; p++) {
@@ -86,26 +87,30 @@ void GeneralCC::resolvent_contract(int num_inds, DiskTensor<double, 2>* residual
         }
 
         // Handle remainder of I
-        auto res_view = (*residual)(
-            Range{A_block * block_size, (A_block + 1) * block_size},
-            Range{(num_I / block_size) * block_size, (num_I / block_size) * block_size + num_I % block_size});
+        auto res_view =
+            (*residual)(Range{A_block * default_block_size, (A_block + 1) * default_block_size},
+                        Range{(num_I / default_block_size) * default_block_size,
+                              (num_I / default_block_size) * default_block_size + num_I % default_block_size});
 
         auto& res_tensor = res_view.get();
 
-        auto inter_view = intermediate(
-            Range{A_block * block_size, (A_block + 1) * block_size},
-            Range{(num_I / block_size) * block_size, (num_I / block_size) * block_size + num_I % block_size}, 0, 0);
+        auto inter_view =
+            intermediate(Range{A_block * default_block_size, (A_block + 1) * default_block_size},
+                         Range{(num_I / default_block_size) * default_block_size,
+                               (num_I / default_block_size) * default_block_size + num_I % default_block_size},
+                         0, 0);
 
         auto& inter_tensor = inter_view.get();
 
-        const OrbitString start_I_string{(num_I / block_size) * block_size, static_cast<unsigned short>(num_inds),
-                                         static_cast<unsigned short>(nocc_), OrbitString::ALPHA};
+        const OrbitString start_I_string{(num_I / default_block_size) * default_block_size,
+                                         static_cast<unsigned short>(num_inds), static_cast<unsigned short>(nocc_),
+                                         OrbitString::ALPHA};
 
         if (print_ >= 3) {
             outfile->Printf("3: Updating block starting at occupied %s\n", start_I_string.to_string().c_str());
         }
         OrbitString A_string = start_A_string;
-        for (size_t A = 0; A < block_size; A++) {
+        for (size_t A = 0; A < default_block_size; A++) {
             OrbitString I_string = start_I_string;
 
             double virt_denom = 0;
@@ -113,7 +118,7 @@ void GeneralCC::resolvent_contract(int num_inds, DiskTensor<double, 2>* residual
                 virt_denom -= mo_energies_v_->subscript(A_string[p]);
             }
 
-            for (size_t I = 0; I < num_I % block_size; I++) {
+            for (size_t I = 0; I < num_I % default_block_size; I++) {
                 double denom = virt_denom;
 
                 for (int p = 0; p < num_inds; p++) {
@@ -136,33 +141,36 @@ void GeneralCC::resolvent_contract(int num_inds, DiskTensor<double, 2>* residual
     }
 
     // Handle remainder of A
-    const OrbitString start_A_string{(num_A / block_size) * block_size, static_cast<unsigned short>(num_inds),
-                                     static_cast<unsigned short>(nvirt_), OrbitString::ALPHA};
+    const OrbitString start_A_string{(num_A / default_block_size) * default_block_size,
+                                     static_cast<unsigned short>(num_inds), static_cast<unsigned short>(nvirt_),
+                                     OrbitString::ALPHA};
 
     if (print_ >= 3) {
         outfile->Printf("4: Updating block starting at virtual %s\n", start_A_string.to_string().c_str());
     }
-    for (size_t I_block = 0; I_block < num_I / block_size; I_block++) {
-        auto res_view = (*residual)(
-            Range{(num_A / block_size) * block_size, (num_A / block_size) * block_size + num_A % block_size},
-            Range{I_block * block_size, (I_block + 1) * block_size});
+    for (size_t I_block = 0; I_block < num_I / default_block_size; I_block++) {
+        auto res_view =
+            (*residual)(Range{(num_A / default_block_size) * default_block_size,
+                              (num_A / default_block_size) * default_block_size + num_A % default_block_size},
+                        Range{I_block * default_block_size, (I_block + 1) * default_block_size});
 
         auto& res_tensor = res_view.get();
 
-        auto inter_view = intermediate(
-            Range{(num_A / block_size) * block_size, (num_A / block_size) * block_size + num_A % block_size},
-            Range{I_block * block_size, (I_block + 1) * block_size}, 0, 0);
+        auto inter_view =
+            intermediate(Range{(num_A / default_block_size) * default_block_size,
+                               (num_A / default_block_size) * default_block_size + num_A % default_block_size},
+                         Range{I_block * default_block_size, (I_block + 1) * default_block_size}, 0, 0);
 
         auto& inter_tensor = inter_view.get();
 
-        const OrbitString start_I_string{I_block * block_size, static_cast<unsigned short>(num_inds),
+        const OrbitString start_I_string{I_block * default_block_size, static_cast<unsigned short>(num_inds),
                                          static_cast<unsigned short>(nocc_), OrbitString::ALPHA};
 
         if (print_ >= 3) {
             outfile->Printf("5: Updating block starting at occupied %s\n", start_I_string.to_string().c_str());
         }
         OrbitString A_string = start_A_string;
-        for (size_t A = 0; A < num_A % block_size; A++) {
+        for (size_t A = 0; A < num_A % default_block_size; A++) {
             OrbitString I_string = start_I_string;
 
             double virt_denom = 0;
@@ -170,7 +178,7 @@ void GeneralCC::resolvent_contract(int num_inds, DiskTensor<double, 2>* residual
                 virt_denom -= mo_energies_v_->subscript(A_string[p]);
             }
 
-            for (size_t I = 0; I < block_size; I++) {
+            for (size_t I = 0; I < default_block_size; I++) {
                 double denom = virt_denom;
 
                 for (int p = 0; p < num_inds; p++) {
@@ -192,24 +200,29 @@ void GeneralCC::resolvent_contract(int num_inds, DiskTensor<double, 2>* residual
         res_view.put();
     }
 
-    auto res_view =
-        (*residual)(Range{(num_A / block_size) * block_size, (num_A / block_size) * block_size + num_A % block_size},
-                    Range{(num_I / block_size) * block_size, (num_I / block_size) * block_size + num_I % block_size});
+    auto res_view = (*residual)(Range{(num_A / default_block_size) * default_block_size,
+                                      (num_A / default_block_size) * default_block_size + num_A % default_block_size},
+                                Range{(num_I / default_block_size) * default_block_size,
+                                      (num_I / default_block_size) * default_block_size + num_I % default_block_size});
 
     auto& res_tensor = res_view.get();
-    auto inter_view = intermediate(
-        Range{(num_A / block_size) * block_size, (num_A / block_size) * block_size + num_A % block_size},
-        Range{(num_I / block_size) * block_size, (num_I / block_size) * block_size + num_I % block_size}, 0, 0);
+    auto inter_view =
+        intermediate(Range{(num_A / default_block_size) * default_block_size,
+                           (num_A / default_block_size) * default_block_size + num_A % default_block_size},
+                     Range{(num_I / default_block_size) * default_block_size,
+                           (num_I / default_block_size) * default_block_size + num_I % default_block_size},
+                     0, 0);
 
     auto& inter_tensor = inter_view.get();
 
-    const OrbitString start_I_string{(num_I / block_size) * block_size, static_cast<unsigned short>(num_inds),
-                                     static_cast<unsigned short>(nocc_), OrbitString::ALPHA};
+    const OrbitString start_I_string{(num_I / default_block_size) * default_block_size,
+                                     static_cast<unsigned short>(num_inds), static_cast<unsigned short>(nocc_),
+                                     OrbitString::ALPHA};
     if (print_ >= 3) {
         outfile->Printf("6: Updating block starting at occupied %s\n", start_I_string.to_string().c_str());
     }
     OrbitString A_string = start_A_string;
-    for (size_t A = 0; A < num_A % block_size; A++) {
+    for (size_t A = 0; A < num_A % default_block_size; A++) {
         OrbitString I_string = start_I_string;
 
         double virt_denom = 0;
@@ -217,7 +230,7 @@ void GeneralCC::resolvent_contract(int num_inds, DiskTensor<double, 2>* residual
             virt_denom -= mo_energies_v_->subscript(A_string[p]);
         }
 
-        for (size_t I = 0; I < num_I % block_size; I++) {
+        for (size_t I = 0; I < num_I % default_block_size; I++) {
             double denom = virt_denom;
 
             for (int p = 0; p < num_inds; p++) {
@@ -328,8 +341,9 @@ void GeneralCC::contract_with_intermediate(diagram::triplet const& amps_spec,
         outfile->Printf("Intermediate dims: (%zu, %zu, %zu, %zu)\n", intermediate.dim(0), intermediate.dim(1),
                         intermediate.dim(2), intermediate.dim(3));
         outfile->Printf("Output dims: (%zu, %zu, %zu, %zu)\n", out->dim(0), out->dim(1), out->dim(2), out->dim(3));
-        outfile->Printf("Triplet: (%d, %d, %d)\n", std::get<0>(amps_spec), std::get<1>(amps_spec),
-                        std::get<2>(amps_spec));
+        outfile->Printf("Triplet: ");
+        outfile->Printf(diagram::triple_raw_string(amps_spec));
+        outfile->Printf("\n");
     }
 
     auto [L_mult, L_index] = get_product_table(J_inds, It_inds, nocc_);
@@ -435,7 +449,7 @@ void GeneralCC::contract_with_intermediate(diagram::triplet const& amps_spec,
             auto& W = W_list[omp_get_thread_num()];
             F.zero();
 
-            if (std::get<0>(amps_spec) == 1) {
+            if (amps_spec.amplitude == 1) {
                 for (size_t j = 0; j < num_J; j++) {
                     if (L_mult(j, it) == 0) {
                         continue;
@@ -457,7 +471,7 @@ void GeneralCC::contract_with_intermediate(diagram::triplet const& amps_spec,
                     }
 
                     const double scale = D_mult(b, at);
-                    auto tn_view = (*tn_amps_[std::get<0>(amps_spec) - 2])(D_index(b, at), All);
+                    auto tn_view = (*tn_amps_[amps_spec.amplitude - 2])(D_index(b, at), All);
                     auto& tn_tensor = tn_view.get();
 
                     for (size_t j = 0; j < num_J; j++) {
@@ -536,13 +550,13 @@ void GeneralCC::contract(diagram::FactoredDiagram const& diagrams, einsums::Disk
     if (diagrams.get_branches().size() != 0) {
         size_t num_C, num_K, num_Io, num_Ao;
         int Io_inds, Ao_inds, new_C_inds, new_K_inds;
-        int It_inds = std::get<0>(triple) - std::get<1>(triple) + std::get<2>(triple);
-        int At_inds = std::get<0>(triple) - std::get<2>(triple);
+        int It_inds = triple.external_holes();
+        int At_inds = triple.external_particles();
         Io_inds = In_inds - It_inds;
         Ao_inds = An_inds - At_inds;
 
-        new_C_inds = C_inds + std::get<2>(triple);
-        new_K_inds = K_inds + std::get<1>(triple) - std::get<2>(triple);
+        new_C_inds = C_inds + triple.internal_particles();
+        new_K_inds = K_inds + triple.internal_holes();
 
         num_Ao = binomial_coefficient(nvirt, static_cast<unsigned short>(Ao_inds));
         num_Io = binomial_coefficient(nocc, static_cast<unsigned short>(Io_inds));

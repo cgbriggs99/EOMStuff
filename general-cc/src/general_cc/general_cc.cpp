@@ -86,13 +86,13 @@ GeneralCC::GeneralCC(diagram::Theory theory, SharedWavefunction ref_wfn, Options
         *mo_energies_b_ = psi_mob_view;
     }
 
-    if (options.get_str("REFERENCE") == "RHF" || options.get_str("REFERENCE") == "UHF") {
+    if (reference == "RHF" || reference == "UHF") {
         canonical_ = true;
     } else {
         canonical_ = false;
     }
-
-    if (options.get_str("CC_TYPE") == "DF") {
+    std::string cc_type = to_upper(options.get_str("CC_TYPE"));
+    if (cc_type == "DF") {
         integral_type_ = DENSITY_FITTED;
     } else {
         integral_type_ = FULL;
@@ -458,9 +458,9 @@ void GeneralCC::find_loop_parameters(diagram::triplet const& amps_spec, int Ao_i
                                      int K_inds, int* At_inds, int* It_inds, int* B_inds, int* J_inds, size_t* num_At,
                                      size_t* num_Ao, size_t* num_It, size_t* num_Io, size_t* num_B, size_t* num_J,
                                      size_t* num_C, size_t* num_K) const {
-    unsigned char const num_parts = std::get<2>(amps_spec);
-    unsigned char const num_holes = std::get<1>(amps_spec) - num_parts;
-    unsigned short const order = static_cast<unsigned short>(std::get<0>(amps_spec));
+    unsigned char const num_parts = amps_spec.internal_particles();
+    unsigned char const num_holes = amps_spec.internal_holes();
+    unsigned int const order = amps_spec.amplitude;
 
     // Start with the easy things.
     if (At_inds != nullptr) {
@@ -545,65 +545,72 @@ void GeneralCC::print_t_amps() const {
             const size_t num_A = (*tn_amps_[i - 2]).dim(0);
             const size_t num_I = (*tn_amps_[i - 2]).dim(1);
 
-            size_t A_blocks = num_A / block_size;
-            size_t I_blocks = num_I / block_size;
-            size_t A_rem = num_A % block_size;
-            size_t I_rem = num_I % block_size;
+            size_t A_blocks = num_A / default_block_size;
+            size_t I_blocks = num_I / default_block_size;
+            size_t A_rem = num_A % default_block_size;
+            size_t I_rem = num_I % default_block_size;
 
             for (size_t A_block = 0; A_block < A_blocks; A_block++) {
                 for (size_t I_block = 0; I_block < I_blocks; I_block++) {
-                    auto view = (*tn_amps_[i - 2])(Range{A_block * block_size, (A_block + 1) * block_size},
-                                                   Range{I_block * block_size, (I_block + 1) * block_size});
+                    auto view =
+                        (*tn_amps_[i - 2])(Range{A_block * default_block_size, (A_block + 1) * default_block_size},
+                                           Range{I_block * default_block_size, (I_block + 1) * default_block_size});
                     auto const& tensor = view.get();
 
-                    for (size_t A = 0; A < block_size; A++) {
-                        for (size_t I = 0; I < block_size; I++) {
+                    for (size_t A = 0; A < default_block_size; A++) {
+                        for (size_t I = 0; I < default_block_size; I++) {
                             if (max_amps.size() < max_amps.max_size() ||
                                 std::abs(tensor(A, I)) > std::abs(std::get<2>(max_amps.bottom()))) {
-                                max_amps.emplace(A + A_block * block_size, I + I_block * block_size, tensor(A, I));
+                                max_amps.emplace(A + A_block * default_block_size, I + I_block * default_block_size,
+                                                 tensor(A, I));
                             }
                         }
                     }
                 }
 
-                auto view = (*tn_amps_[i - 2])(Range{A_block * block_size, (A_block + 1) * block_size},
-                                               Range{I_blocks * block_size, I_blocks * block_size + I_rem});
+                auto view =
+                    (*tn_amps_[i - 2])(Range{A_block * default_block_size, (A_block + 1) * default_block_size},
+                                       Range{I_blocks * default_block_size, I_blocks * default_block_size + I_rem});
                 auto const& tensor = view.get();
 
-                for (size_t A = 0; A < block_size; A++) {
+                for (size_t A = 0; A < default_block_size; A++) {
                     for (size_t I = 0; I < I_rem; I++) {
                         if (max_amps.size() < max_amps.max_size() ||
                             std::abs(tensor(A, I)) > std::abs(std::get<2>(max_amps.bottom()))) {
-                            max_amps.emplace(A + A_block * block_size, I + I_blocks * block_size, tensor(A, I));
+                            max_amps.emplace(A + A_block * default_block_size, I + I_blocks * default_block_size,
+                                             tensor(A, I));
                         }
                     }
                 }
             }
 
             for (size_t I_block = 0; I_block < I_blocks; I_block++) {
-                auto view = (*tn_amps_[i - 2])(Range{A_blocks * block_size, A_blocks * block_size + A_rem},
-                                               Range{I_block * block_size, (I_block + 1) * block_size});
+                auto view =
+                    (*tn_amps_[i - 2])(Range{A_blocks * default_block_size, A_blocks * default_block_size + A_rem},
+                                       Range{I_block * default_block_size, (I_block + 1) * default_block_size});
                 auto const& tensor = view.get();
 
                 for (size_t A = 0; A < A_rem; A++) {
-                    for (size_t I = 0; I < block_size; I++) {
+                    for (size_t I = 0; I < default_block_size; I++) {
                         if (max_amps.size() < max_amps.max_size() ||
                             std::abs(tensor(A, I)) > std::abs(std::get<2>(max_amps.bottom()))) {
-                            max_amps.emplace(A + A_blocks * block_size, I + I_block * block_size, tensor(A, I));
+                            max_amps.emplace(A + A_blocks * default_block_size, I + I_block * default_block_size,
+                                             tensor(A, I));
                         }
                     }
                 }
             }
 
-            auto view = (*tn_amps_[i - 2])(Range{A_blocks * block_size, A_blocks * block_size + A_rem},
-                                           Range{I_blocks * block_size, I_blocks * block_size + I_rem});
+            auto view = (*tn_amps_[i - 2])(Range{A_blocks * default_block_size, A_blocks * default_block_size + A_rem},
+                                           Range{I_blocks * default_block_size, I_blocks * default_block_size + I_rem});
             auto const& tensor = view.get();
 
             for (size_t A = 0; A < A_rem; A++) {
                 for (size_t I = 0; I < I_rem; I++) {
                     if (max_amps.size() < max_amps.max_size() ||
                         std::abs(tensor(A, I)) > std::abs(std::get<2>(max_amps.bottom()))) {
-                        max_amps.emplace(A + A_blocks * block_size, I + I_blocks * block_size, tensor(A, I));
+                        max_amps.emplace(A + A_blocks * default_block_size, I + I_blocks * default_block_size,
+                                         tensor(A, I));
                     }
                 }
             }

@@ -12,49 +12,86 @@
 namespace diagram {
 
 void triple_string(triplet const& triple, int start_i, int start_a, int start_m, int start_e, std::ostringstream& out) {
-    if (std::get<0>(triple) != 0) {
-        if (std::get<0>(triple) > 0) {
-            out << "t(";
-        } else {
-            out << "r(";
+    if (triple.amplitude != 0) {
+        switch (triple.amp_type) {
+            case Amplitude::T:
+                out << "t(";
+                break;
+            case Amplitude::LAMBDA:
+                out << "lambda(";
+                break;
+            case Amplitude::R:
+                out << "r(";
+                break;
+            case Amplitude::L:
+                out << "l(";
+                break;
         }
 
-        int internal_lines = std::get<1>(triple);
+        int internal_lines = triple.connections;
 
-        int internal_particles = std::get<2>(triple);
+        int internal_particles = triple.particles;
 
         int internal_holes = internal_lines - internal_particles;
 
-        int external_particles = std::get<0>(triple) - internal_particles;
+        int external_particles = triple.amplitude - internal_particles;
 
-        int external_holes = std::get<0>(triple) - internal_holes;
+        int external_holes = triple.amplitude - internal_holes;
 
         bool begin = true;
 
-        for (int i = 0; i < internal_holes; i++) {
-            if (begin) {
-                out << "m" << i + start_m;
-                begin = false;
-            } else {
-                out << ", m" << i + start_m;
+        if (triple.amp_type & Amplitude::L_MASK) {
+            for (int e = 0; e < internal_particles; e++) {
+                if (begin) {
+                    out << "e" << e + start_e;
+                    begin = false;
+                } else {
+                    out << ", e" << e + start_e;
+                }
             }
-        }
 
-        for (int i = 0; i < external_holes; i++) {
-            if (begin) {
-                out << "i" << i + start_i;
-                begin = false;
-            } else {
+            for (int a = 0; a < external_particles; a++) {
+                if (begin) {
+                    out << "a" << a + start_a;
+                    begin = false;
+                } else {
+                    out << ", a" << a + start_a;
+                }
+            }
+
+            for (int m = 0; m < internal_holes; m++) {
+                out << ", m" << m + start_m;
+            }
+
+            for (int i = 0; i < external_particles; i++) {
                 out << ", i" << i + start_i;
             }
-        }
+        } else {
+            for (int i = 0; i < internal_holes; i++) {
+                if (begin) {
+                    out << "m" << i + start_m;
+                    begin = false;
+                } else {
+                    out << ", m" << i + start_m;
+                }
+            }
 
-        for (int a = 0; a < internal_particles; a++) {
-            out << ", e" << a + start_e;
-        }
+            for (int i = 0; i < external_holes; i++) {
+                if (begin) {
+                    out << "i" << i + start_i;
+                    begin = false;
+                } else {
+                    out << ", i" << i + start_i;
+                }
+            }
 
-        for (int a = 0; a < external_particles; a++) {
-            out << ", a" << a + start_a;
+            for (int a = 0; a < internal_particles; a++) {
+                out << ", e" << a + start_e;
+            }
+
+            for (int a = 0; a < external_particles; a++) {
+                out << ", a" << a + start_a;
+            }
         }
 
         out << ")";
@@ -63,43 +100,116 @@ void triple_string(triplet const& triple, int start_i, int start_a, int start_m,
 
 void triple_string_latex(triplet const& triple, int start_i, int start_a, int start_m, int start_e,
                          std::ostringstream& out) {
-    if (std::get<0>(triple) != 0) {
-        if (std::get<0>(triple) > 0) {
-            out << "t_{";
-        } else {
-            out << "r_{";
+    if (triple.amplitude != 0) {
+        switch (triple.amp_type) {
+            case Amplitude::T:
+                out << "t";
+                break;
+            case Amplitude::LAMBDA:
+                out << "\\lambda";
+                break;
+            case Amplitude::R:
+                out << "r";
+                break;
+            case Amplitude::L:
+                out << "l";
+                break;
         }
 
-        int internal_lines = std::get<1>(triple);
+        int internal_lines = triple.connections;
 
-        int internal_particles = std::get<2>(triple);
+        int internal_particles = triple.particles;
 
         int internal_holes = internal_lines - internal_particles;
 
-        int external_particles = std::get<0>(triple) - internal_particles;
+        int external_particles = triple.amplitude - internal_particles;
 
-        int external_holes = std::get<0>(triple) - internal_holes;
+        int external_holes = triple.amplitude - internal_holes;
 
-        for (int i = 0; i < internal_holes; i++) {
-            out << "m_{" << i + start_m << '}';
+        if (triple.amp_type & Amplitude::L_MASK) {
+            if (internal_particles + external_particles != 0) {
+                out << "_{";
+            }
+            for (int e = 0; e < internal_particles; e++) {
+                out << "e_{" << e + start_e << "}";
+            }
+
+            for (int a = 0; a < external_particles; a++) {
+                out << "a_{" << a + start_a << "}";
+            }
+
+            if (internal_particles + external_particles != 0) {
+                out << "}";
+            }
+
+            if (internal_holes + external_holes != 0) {
+                out << "^{";
+            }
+
+            for (int m = 0; m < internal_holes; m++) {
+                out << "m_{" << m + start_m << "}";
+            }
+
+            for (int i = 0; i < external_holes; i++) {
+                out << "i_{" << i + start_i << "}";
+            }
+
+            if (internal_holes + external_holes != 0) {
+                out << "}";
+            }
+        } else {
+            if (internal_holes + external_holes != 0) {
+                out << "_{";
+            }
+            for (int i = 0; i < internal_holes; i++) {
+                out << "m_{" << i + start_m << "}";
+            }
+
+            for (int i = 0; i < external_holes; i++) {
+                out << "i_{" << i + start_i << "}";
+            }
+
+            if (internal_holes + external_holes != 0) {
+                out << "}";
+            }
+
+            if (internal_particles + external_particles != 0) {
+                out << "^{";
+            }
+
+            for (int a = 0; a < internal_particles; a++) {
+                out << "e_{" << a + start_e << "}";
+            }
+
+            for (int a = 0; a < external_particles; a++) {
+                out << "a_{" << a + start_a << "}";
+            }
+
+            if (internal_particles + external_particles != 0) {
+                out << "}";
+            }
         }
-
-        for (int i = 0; i < external_holes; i++) {
-            out << "i_{" << i + start_i << '}';
-        }
-
-        out << "}^{";
-
-        for (int a = 0; a < internal_particles; a++) {
-            out << "e_{" << a + start_e << '}';
-        }
-
-        for (int a = 0; a < external_particles; a++) {
-            out << "a_{" << a + start_a << '}';
-        }
-
-        out << "}";
     }
+}
+
+void triple_raw_string(triplet const& triple, std::ostringstream& out) {
+    switch (triple.amp_type) {
+        case Amplitude::T:
+            out << "(T, ";
+            break;
+        case Amplitude::LAMBDA:
+            out << "(Lambda, ";
+            break;
+        case Amplitude::R:
+            out << "(R, ";
+            break;
+        case Amplitude::L:
+            out << "(L, ";
+            break;
+    }
+
+    out << static_cast<int>(triple.amplitude) << ", " << static_cast<int>(triple.connections) << ", "
+        << static_cast<int>(triple.particles) << ")";
 }
 
 [[nodiscard]] std::string triple_string(triplet const& triple, int start_i, int start_a, int start_m, int start_e) {
@@ -115,6 +225,14 @@ void triple_string_latex(triplet const& triple, int start_i, int start_a, int st
     std::ostringstream out;
 
     triple_string_latex(triple, start_i, start_a, start_m, start_e, out);
+
+    return out.str();
+}
+
+[[nodiscard]] std::string triple_raw_string(triplet const& triple) {
+    std::ostringstream out;
+
+    triple_raw_string(triple, out);
 
     return out.str();
 }
@@ -292,11 +410,11 @@ void increment_interaction_params(Interaction interaction, int* i_start, int* a_
     }
 
     if (m_start != nullptr) {
-        *m_start += inc_m;
+        *m_start -= inc_m;
     }
 
     if (e_start != nullptr) {
-        *e_start += inc_e;
+        *e_start -= inc_e;
     }
 }
 
@@ -324,15 +442,15 @@ std::string Diagram::to_string() const {
 
     out << triple_string(triple_1, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
 
-    int internal_lines = std::get<1>(triple_1);
+    int internal_lines = triple_1.connections;
 
-    int internal_particles = std::get<2>(triple_1);
+    int internal_particles = triple_1.particles;
 
     int internal_holes = internal_lines - internal_particles;
 
-    int external_particles = std::get<0>(triple_1) - internal_particles;
+    int external_particles = triple_1.amplitude - internal_particles;
 
-    int external_holes = std::get<0>(triple_1) - internal_holes;
+    int external_holes = triple_1.amplitude - internal_holes;
 
     curr_i_ind += external_holes;
     curr_a_ind += external_particles;
@@ -341,15 +459,15 @@ std::string Diagram::to_string() const {
 
     out << triple_string(triple_2, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
 
-    internal_lines = std::get<1>(triple_2);
+    internal_lines = triple_2.connections;
 
-    internal_particles = std::get<2>(triple_2);
+    internal_particles = triple_2.particles;
 
     internal_holes = internal_lines - internal_particles;
 
-    external_particles = std::get<0>(triple_2) - internal_particles;
+    external_particles = triple_2.amplitude - internal_particles;
 
-    external_holes = std::get<0>(triple_2) - internal_holes;
+    external_holes = triple_2.amplitude - internal_holes;
 
     curr_i_ind += external_holes;
     curr_a_ind += external_particles;
@@ -358,15 +476,15 @@ std::string Diagram::to_string() const {
 
     out << triple_string(triple_3, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
 
-    internal_lines = std::get<1>(triple_3);
+    internal_lines = triple_3.connections;
 
-    internal_particles = std::get<2>(triple_3);
+    internal_particles = triple_3.particles;
 
     internal_holes = internal_lines - internal_particles;
 
-    external_particles = std::get<0>(triple_3) - internal_particles;
+    external_particles = triple_3.amplitude - internal_particles;
 
-    external_holes = std::get<0>(triple_3) - internal_holes;
+    external_holes = triple_3.amplitude - internal_holes;
 
     curr_i_ind += external_holes;
     curr_a_ind += external_particles;
@@ -374,15 +492,6 @@ std::string Diagram::to_string() const {
     curr_e_ind += internal_particles;
 
     out << triple_string(triple_4, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
-    internal_lines = std::get<1>(triple_4);
-
-    internal_particles = std::get<2>(triple_4);
-
-    internal_holes = internal_lines - internal_particles;
-
-    external_particles = std::get<0>(triple_4) - internal_particles;
-
-    external_holes = std::get<0>(triple_4) - internal_holes;
 
     return out.str();
 }
@@ -411,15 +520,15 @@ std::string Diagram::to_string_latex() const {
 
     out << triple_string_latex(triple_1, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
 
-    int internal_lines = std::get<1>(triple_1);
+    int internal_lines = triple_1.connections;
 
-    int internal_particles = std::get<2>(triple_1);
+    int internal_particles = triple_1.particles;
 
     int internal_holes = internal_lines - internal_particles;
 
-    int external_particles = std::get<0>(triple_1) - internal_particles;
+    int external_particles = triple_1.amplitude - internal_particles;
 
-    int external_holes = std::get<0>(triple_1) - internal_holes;
+    int external_holes = triple_1.amplitude - internal_holes;
 
     curr_i_ind += external_holes;
     curr_a_ind += external_particles;
@@ -428,15 +537,15 @@ std::string Diagram::to_string_latex() const {
 
     out << triple_string_latex(triple_2, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
 
-    internal_lines = std::get<1>(triple_2);
+    internal_lines = triple_2.connections;
 
-    internal_particles = std::get<2>(triple_2);
+    internal_particles = triple_2.particles;
 
     internal_holes = internal_lines - internal_particles;
 
-    external_particles = std::get<0>(triple_2) - internal_particles;
+    external_particles = triple_2.amplitude - internal_particles;
 
-    external_holes = std::get<0>(triple_2) - internal_holes;
+    external_holes = triple_2.amplitude - internal_holes;
 
     curr_i_ind += external_holes;
     curr_a_ind += external_particles;
@@ -445,15 +554,15 @@ std::string Diagram::to_string_latex() const {
 
     out << triple_string_latex(triple_3, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
 
-    internal_lines = std::get<1>(triple_3);
+    internal_lines = triple_3.connections;
 
-    internal_particles = std::get<2>(triple_3);
+    internal_particles = triple_3.particles;
 
     internal_holes = internal_lines - internal_particles;
 
-    external_particles = std::get<0>(triple_3) - internal_particles;
+    external_particles = triple_3.amplitude - internal_particles;
 
-    external_holes = std::get<0>(triple_3) - internal_holes;
+    external_holes = triple_3.amplitude - internal_holes;
 
     curr_i_ind += external_holes;
     curr_a_ind += external_particles;
@@ -461,15 +570,6 @@ std::string Diagram::to_string_latex() const {
     curr_e_ind += internal_particles;
 
     out << triple_string_latex(triple_4, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
-    internal_lines = std::get<1>(triple_4);
-
-    internal_particles = std::get<2>(triple_4);
-
-    internal_holes = internal_lines - internal_particles;
-
-    external_particles = std::get<0>(triple_4) - internal_particles;
-
-    external_holes = std::get<0>(triple_4) - internal_holes;
 
     return out.str();
 }
@@ -479,16 +579,16 @@ int Diagram::factor_denominator() const noexcept {
 
     int num_t_operators = 0;
 
-    if (std::get<0>(triple_1) != 0) {
+    if (triple_1.amplitude != 0) {
         num_t_operators++;
     }
-    if (std::get<0>(triple_2) != 0) {
+    if (triple_2.amplitude != 0) {
         num_t_operators++;
     }
-    if (std::get<0>(triple_3) != 0) {
+    if (triple_3.amplitude != 0) {
         num_t_operators++;
     }
-    if (std::get<0>(triple_4) != 0) {
+    if (triple_4.amplitude != 0) {
         num_t_operators++;
     }
 
@@ -570,43 +670,40 @@ int Diagram::factor_denominator() const noexcept {
 \end{equation}
      */
 
-    I[0] = (std::get<0>(triple_1) - std::get<1>(triple_1) + std::get<2>(triple_1)) % 2;
-    I[1] = (std::get<0>(triple_2) - std::get<1>(triple_2) + std::get<2>(triple_2)) % 2;
-    I[2] = (std::get<0>(triple_3) - std::get<1>(triple_3) + std::get<2>(triple_3)) % 2;
-    I[3] = (std::get<0>(triple_4) - std::get<1>(triple_4) + std::get<2>(triple_4)) % 2;
+    I[0] = triple_1.external_holes() % 2;
+    I[1] = triple_2.external_holes() % 2;
+    I[2] = triple_3.external_holes() % 2;
+    I[3] = triple_4.external_holes() % 2;
 
-    A[0] = (std::get<0>(triple_1) - std::get<2>(triple_1)) % 2;
-    A[1] = (std::get<0>(triple_2) - std::get<2>(triple_2)) % 2;
-    A[2] = (std::get<0>(triple_3) - std::get<2>(triple_3)) % 2;
-    A[3] = (std::get<0>(triple_4) - std::get<2>(triple_4)) % 2;
+    A[0] = triple_1.external_particles() % 2;
+    A[1] = triple_2.external_particles() % 2;
+    A[2] = triple_3.external_particles() % 2;
+    A[3] = triple_4.external_particles() % 2;
 
-    J[0] = (std::get<1>(triple_1) - std::get<2>(triple_1)) % 2;
-    J[1] = (std::get<1>(triple_2) - std::get<2>(triple_2)) % 2;
-    J[2] = (std::get<1>(triple_3) - std::get<2>(triple_3)) % 2;
-    J[3] = (std::get<1>(triple_4) - std::get<2>(triple_4)) % 2;
+    J[0] = triple_1.internal_holes() % 2;
+    J[1] = triple_2.internal_holes() % 2;
+    J[2] = triple_3.internal_holes() % 2;
+    J[3] = triple_4.internal_holes() % 2;
 
-    B[0] = (std::get<2>(triple_1)) % 2;
-    B[1] = (std::get<2>(triple_2)) % 2;
-    B[2] = (std::get<2>(triple_3)) % 2;
-    B[3] = (std::get<2>(triple_4)) % 2;
+    B[0] = triple_1.internal_particles() % 2;
+    B[1] = triple_2.internal_particles() % 2;
+    B[2] = triple_3.internal_particles() % 2;
+    B[3] = triple_4.internal_particles() % 2;
 
     char parity = 0;
 
-// In the following, addition becomes ^ and multiplication becomes &.
+    // In the following, addition becomes ^ and multiplication becomes &.
 
-// Start with the Io and Ao terms, as well as the diagonal term.
-#pragma unroll
+    // Start with the Io and Ao terms, as well as the diagonal term.
     for (int m = 0; m < 4; m++) {
         parity ^= Io & (I[m] ^ A[m] ^ J[m] ^ B[m]);
         parity ^= Ao & J[m];
         parity ^= (I[m] ^ A[m]) & J[m];
     }
 
-// Then the big double sum.
-#pragma unroll
+    // Then the big double sum.
     for (int n = 0; n < 4; n++) {
-#pragma unroll
-        for (int m = n + 1; m < 4; m++) {
+        for (int m = 0; m < n; m++) {
             parity ^= I[n] & (I[m] ^ A[m] ^ B[m] ^ J[m]);
             parity ^= A[n] & (J[m] ^ B[m]);
             parity ^= (J[n] ^ B[n]) & B[m];
@@ -723,8 +820,8 @@ int Diagram::factor_denominator() const noexcept {
 //         out << "f(a" << curr_a_ind << ", i" << curr_i_ind << ")";
 //         break;
 //     case Wabij:
-//         out << "<a" << curr_a_ind << " a" << curr_a_ind + 1 << "||i" << curr_i_ind << " i" << curr_i_ind + 1 << ">";
-//         break;
+//         out << "<a" << curr_a_ind << " a" << curr_a_ind + 1 << "||i" << curr_i_ind << " i" << curr_i_ind + 1 <<
+//         ">"; break;
 //     default:
 //         throw std::runtime_error("Interaction id is outside of the expected range!");
 //     }
@@ -732,7 +829,7 @@ int Diagram::factor_denominator() const noexcept {
 //     return out.str();
 // }
 
-FactoredDiagram::FactoredDiagram(std::list<Diagram> const& diagrams) : curr_triple_{0, 0, 0} {
+FactoredDiagram::FactoredDiagram(std::list<Diagram> const& diagrams) : curr_triple_{Amplitude::T, 0, 0, 0} {
     for (auto diagram : diagrams) {
         add_diagram(diagram);
     }
@@ -748,7 +845,7 @@ void FactoredDiagram::add_diagram(Diagram const& diagram) {
         return;
     }
 
-    if (diagram.get(level_) == triplet{0, 0, 0}) {
+    if (diagram.get(level_) == triplet{Amplitude::T, 0, 0, 0}) {
         leaves_.push_back(diagram);
         return;
     }
@@ -782,17 +879,15 @@ std::string FactoredDiagram::to_string(int i_start, int a_start, int m_start, in
     if (leaves_.size() + branches_.size() == 0) {
         *stream << "0";
     } else {
-        int internal_lines = 0, internal_particles = 0, internal_holes = 0, external_particles = 0, external_holes = 0;
+        int internal_particles = 0, internal_holes = 0, external_particles = 0, external_holes = 0;
 
-        internal_lines = std::get<1>(curr_triple_);
+        internal_particles = curr_triple_.internal_particles();
 
-        internal_particles = std::get<2>(curr_triple_);
+        internal_holes = curr_triple_.internal_holes();
 
-        internal_holes = internal_lines - internal_particles;
+        external_particles = curr_triple_.external_particles();
 
-        external_particles = std::get<0>(curr_triple_) - internal_particles;
-
-        external_holes = std::get<0>(curr_triple_) - internal_holes;
+        external_holes = curr_triple_.external_holes();
 
         if (level_ != 0) {
             *stream << "(";
@@ -864,17 +959,15 @@ std::string FactoredDiagram::to_string_latex(int i_start, int a_start, int m_sta
     if (leaves_.size() + branches_.size() == 0) {
         *stream << "0";
     } else {
-        int internal_lines = 0, internal_particles = 0, internal_holes = 0, external_particles = 0, external_holes = 0;
+        int internal_particles = 0, internal_holes = 0, external_particles = 0, external_holes = 0;
 
-        internal_lines = std::get<1>(curr_triple_);
+        internal_particles = curr_triple_.internal_particles();
 
-        internal_particles = std::get<2>(curr_triple_);
+        internal_holes = curr_triple_.internal_holes();
 
-        internal_holes = internal_lines - internal_particles;
+        external_particles = curr_triple_.external_particles();
 
-        external_particles = std::get<0>(curr_triple_) - internal_particles;
-
-        external_holes = std::get<0>(curr_triple_) - internal_holes;
+        external_holes = curr_triple_.external_holes();
 
         if (level_ != 0) {
             *stream << "\\left(";
@@ -951,21 +1044,21 @@ std::string FactoredDiagram::to_raw_string(int indent, std::ostringstream* __str
         indent_offset = 4;
     }
 
-    *stream << (indent_string + indent_offset) << '{' << static_cast<int>(std::get<0>(curr_triple_)) << ", "
-            << static_cast<int>(std::get<1>(curr_triple_)) << ", " << static_cast<int>(std::get<2>(curr_triple_))
-            << "}: [\n";
+    *stream << (indent_string + indent_offset) << '{';
+    triple_raw_string(curr_triple_, *stream);
+    *stream << "}: [\n";
 
     for (auto const& leaf : leaves_) {
-        *stream << '\t' << (indent_string + indent_offset) << "{(" << static_cast<int>(std::get<0>(leaf.get_t1()))
-                << ", " << static_cast<int>(std::get<1>(leaf.get_t1())) << ", "
-                << static_cast<int>(std::get<2>(leaf.get_t1())) << "), ("
-                << static_cast<int>(std::get<0>(leaf.get_t2())) << ", " << static_cast<int>(std::get<1>(leaf.get_t2()))
-                << ", " << static_cast<int>(std::get<2>(leaf.get_t2())) << "), ("
-                << static_cast<int>(std::get<0>(leaf.get_t3())) << ", " << static_cast<int>(std::get<1>(leaf.get_t3()))
-                << ", " << static_cast<int>(std::get<2>(leaf.get_t3())) << "), ("
-                << static_cast<int>(std::get<0>(leaf.get_t4())) << ", " << static_cast<int>(std::get<1>(leaf.get_t4()))
-                << ", " << static_cast<int>(std::get<2>(leaf.get_t4())) << "), "
-                << static_cast<int>(leaf.get_interaction()) << "},\n";
+        *stream << '\t' << (indent_string + indent_offset) << "{";
+        triple_raw_string(leaf.get_t1(), *stream);
+        *stream << ", ";
+        triple_raw_string(leaf.get_t2(), *stream);
+        *stream << ", ";
+        triple_raw_string(leaf.get_t3(), *stream);
+        *stream << ", ";
+        triple_raw_string(leaf.get_t4(), *stream);
+
+        *stream << ", " << static_cast<int>(leaf.get_interaction()) << "},\n";
     }
     for (auto const& branch : branches_) {
         branch.to_raw_string(indent + 1, stream);
