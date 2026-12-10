@@ -53,6 +53,8 @@ extern "C" PSI_API int read_options(std::string name, Options& options) {
 
         options.add_double("E_CONVERGENCE", 1e-6);
 
+        options.add_double("R_CONVERGENCE", 1e-7);
+
         options.add_bool("T1_TRANSFORM", true);
 
         options.add_int("DIIS_VECTORS", 8);
@@ -60,7 +62,7 @@ extern "C" PSI_API int read_options(std::string name, Options& options) {
         options.add_bool("DIIS_T1", true);
 
         options.add_bool("DIIS_T2", true);
-        
+
         options.add_int("NUM_AMPS_PRINT", 10);
     }
 

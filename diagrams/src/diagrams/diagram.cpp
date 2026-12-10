@@ -354,7 +354,7 @@ void interaction_to_string_latex(Interaction interaction, int i_start, int a_sta
     return out.str();
 }
 
-void increment_interaction_params(Interaction interaction, int* i_start, int* a_start, int* m_start, int* e_start) {
+void increment_interaction_params(Interaction interaction, int* i_start, int* a_start) {
     int inc_i = 0, inc_a = 0, inc_m = 0, inc_e = 0;
     switch (interaction) {
         case Fab:
@@ -408,14 +408,6 @@ void increment_interaction_params(Interaction interaction, int* i_start, int* a_
     if (a_start != nullptr) {
         *a_start += inc_a;
     }
-
-    if (m_start != nullptr) {
-        *m_start -= inc_m;
-    }
-
-    if (e_start != nullptr) {
-        *e_start -= inc_e;
-    }
 }
 
 std::string Diagram::to_string() const {
@@ -437,61 +429,37 @@ std::string Diagram::to_string() const {
         out << "1/" << den;
     }
 
-    interaction_to_string(interaction, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind, out);
-    increment_interaction_params(interaction, &curr_i_ind, &curr_a_ind, &curr_m_ind, &curr_e_ind);
+    interaction_to_string(interaction, 1, 1, 1, 1, out);
 
-    out << triple_string(triple_1, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
+    int curr_i = triple_1.external_holes() + triple_2.external_holes() + triple_3.external_holes() + 1;
+    int curr_a = triple_1.external_particles() + triple_2.external_particles() + triple_3.external_particles() + 1;
+    int curr_m = 1;
+    int curr_e = 1;
 
-    int internal_lines = triple_1.connections;
+    increment_interaction_params(interaction, &curr_i, &curr_a);
 
-    int internal_particles = triple_1.particles;
+    triple_string(triple_4, curr_i, curr_a, curr_m, curr_e, out);
 
-    int internal_holes = internal_lines - internal_particles;
+    curr_i -= triple_3.external_holes();
+    curr_a -= triple_3.external_particles();
+    curr_m += triple_4.internal_holes();
+    curr_e += triple_4.internal_particles();
 
-    int external_particles = triple_1.amplitude - internal_particles;
+    triple_string(triple_3, curr_i, curr_a, curr_m, curr_e, out);
 
-    int external_holes = triple_1.amplitude - internal_holes;
+    curr_i -= triple_2.external_holes();
+    curr_a -= triple_2.external_particles();
+    curr_m += triple_3.internal_holes();
+    curr_e += triple_3.internal_particles();
 
-    curr_i_ind += external_holes;
-    curr_a_ind += external_particles;
-    curr_m_ind += internal_holes;
-    curr_e_ind += internal_particles;
+    triple_string(triple_2, curr_i, curr_a, curr_m, curr_e, out);
 
-    out << triple_string(triple_2, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
+    curr_i -= triple_1.external_holes();
+    curr_a -= triple_1.external_particles();
+    curr_m += triple_2.internal_holes();
+    curr_e += triple_2.internal_particles();
 
-    internal_lines = triple_2.connections;
-
-    internal_particles = triple_2.particles;
-
-    internal_holes = internal_lines - internal_particles;
-
-    external_particles = triple_2.amplitude - internal_particles;
-
-    external_holes = triple_2.amplitude - internal_holes;
-
-    curr_i_ind += external_holes;
-    curr_a_ind += external_particles;
-    curr_m_ind += internal_holes;
-    curr_e_ind += internal_particles;
-
-    out << triple_string(triple_3, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
-
-    internal_lines = triple_3.connections;
-
-    internal_particles = triple_3.particles;
-
-    internal_holes = internal_lines - internal_particles;
-
-    external_particles = triple_3.amplitude - internal_particles;
-
-    external_holes = triple_3.amplitude - internal_holes;
-
-    curr_i_ind += external_holes;
-    curr_a_ind += external_particles;
-    curr_m_ind += internal_holes;
-    curr_e_ind += internal_particles;
-
-    out << triple_string(triple_4, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
+    triple_string(triple_1, curr_i, curr_a, curr_m, curr_e, out);
 
     return out.str();
 }
@@ -515,61 +483,37 @@ std::string Diagram::to_string_latex() const {
         out << "\\frac{1}{" << den << '}';
     }
 
-    interaction_to_string_latex(interaction, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind, out);
-    increment_interaction_params(interaction, &curr_i_ind, &curr_a_ind, &curr_m_ind, &curr_e_ind);
+    interaction_to_string_latex(interaction, 1, 1, 1, 1, out);
 
-    out << triple_string_latex(triple_1, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
+    int curr_i = triple_1.external_holes() + triple_2.external_holes() + triple_3.external_holes() + 1;
+    int curr_a = triple_1.external_particles() + triple_2.external_particles() + triple_3.external_particles() + 1;
+    int curr_m = 1;
+    int curr_e = 1;
 
-    int internal_lines = triple_1.connections;
+    increment_interaction_params(interaction, &curr_i, &curr_a);
 
-    int internal_particles = triple_1.particles;
+    triple_string_latex(triple_4, curr_i, curr_a, curr_m, curr_e, out);
 
-    int internal_holes = internal_lines - internal_particles;
+    curr_i -= triple_3.external_holes();
+    curr_a -= triple_3.external_particles();
+    curr_m += triple_4.internal_holes();
+    curr_e += triple_4.internal_particles();
 
-    int external_particles = triple_1.amplitude - internal_particles;
+    triple_string_latex(triple_3, curr_i, curr_a, curr_m, curr_e, out);
 
-    int external_holes = triple_1.amplitude - internal_holes;
+    curr_i -= triple_2.external_holes();
+    curr_a -= triple_2.external_particles();
+    curr_m += triple_3.internal_holes();
+    curr_e += triple_3.internal_particles();
 
-    curr_i_ind += external_holes;
-    curr_a_ind += external_particles;
-    curr_m_ind += internal_holes;
-    curr_e_ind += internal_particles;
+    triple_string_latex(triple_2, curr_i, curr_a, curr_m, curr_e, out);
 
-    out << triple_string_latex(triple_2, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
+    curr_i -= triple_1.external_holes();
+    curr_a -= triple_1.external_particles();
+    curr_m += triple_2.internal_holes();
+    curr_e += triple_2.internal_particles();
 
-    internal_lines = triple_2.connections;
-
-    internal_particles = triple_2.particles;
-
-    internal_holes = internal_lines - internal_particles;
-
-    external_particles = triple_2.amplitude - internal_particles;
-
-    external_holes = triple_2.amplitude - internal_holes;
-
-    curr_i_ind += external_holes;
-    curr_a_ind += external_particles;
-    curr_m_ind += internal_holes;
-    curr_e_ind += internal_particles;
-
-    out << triple_string_latex(triple_3, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
-
-    internal_lines = triple_3.connections;
-
-    internal_particles = triple_3.particles;
-
-    internal_holes = internal_lines - internal_particles;
-
-    external_particles = triple_3.amplitude - internal_particles;
-
-    external_holes = triple_3.amplitude - internal_holes;
-
-    curr_i_ind += external_holes;
-    curr_a_ind += external_particles;
-    curr_m_ind += internal_holes;
-    curr_e_ind += internal_particles;
-
-    out << triple_string_latex(triple_4, curr_i_ind, curr_a_ind, curr_m_ind, curr_e_ind);
+    triple_string_latex(triple_1, curr_i, curr_a, curr_m, curr_e, out);
 
     return out.str();
 }
@@ -839,6 +783,15 @@ FactoredDiagram::FactoredDiagram(int level) : level_{level} {}
 
 void FactoredDiagram::add_diagram(Diagram const& diagram) {
     bool found = false;
+    int external_lines = diagram.get_t1().external_holes() + diagram.get_t2().external_holes() +
+                         diagram.get_t3().external_holes() + diagram.get_t4().external_holes();
+
+    increment_interaction_params(diagram.get_interaction(), &external_lines, nullptr);
+    if (external_inds_ < 0) {
+        external_inds_ = external_lines;
+    } else if (external_inds_ != external_lines) {
+        throw std::runtime_error("Trying to add a diagram which belongs to a different residual equation!");
+    }
 
     if (level_ >= 4) {
         leaves_.push_back(diagram);
@@ -879,20 +832,16 @@ std::string FactoredDiagram::to_string(int i_start, int a_start, int m_start, in
     if (leaves_.size() + branches_.size() == 0) {
         *stream << "0";
     } else {
-        int internal_particles = 0, internal_holes = 0, external_particles = 0, external_holes = 0;
-
-        internal_particles = curr_triple_.internal_particles();
-
-        internal_holes = curr_triple_.internal_holes();
-
-        external_particles = curr_triple_.external_particles();
-
-        external_holes = curr_triple_.external_holes();
-
         if (level_ != 0) {
             *stream << "(";
         }
         int new_i = i_start, new_a = a_start;
+        if (new_i == 0) {
+            new_i = external_inds_ - curr_triple_.external_holes() + 1;
+        }
+        if (new_a == 0) {
+            new_a = external_inds_ - curr_triple_.external_particles() + 1;
+        }
 
         size_t curr_pos = 0;
         for (auto const& leaf : leaves_) {
@@ -905,8 +854,7 @@ std::string FactoredDiagram::to_string(int i_start, int a_start, int m_start, in
             if (den != 1) {
                 *stream << "1/" << den;
             }
-            interaction_to_string(leaf.get_interaction(), i_start, a_start, 1, 1, *stream);
-            increment_interaction_params(leaf.get_interaction(), &new_i, &new_a, nullptr, nullptr);
+            interaction_to_string(leaf.get_interaction(), 1, 1, 1, 1, *stream);
 
             curr_pos++;
             if (curr_pos <= leaves_.size() - 1) {
@@ -921,7 +869,8 @@ std::string FactoredDiagram::to_string(int i_start, int a_start, int m_start, in
         }
 
         for (auto const& branch : branches_) {
-            branch.to_string(i_start, a_start, m_start + internal_holes, e_start + internal_particles, stream);
+            branch.to_string(new_i, new_a, m_start + curr_triple_.internal_holes(),
+                             e_start + curr_triple_.internal_particles(), stream);
 
             curr_pos++;
 
@@ -959,20 +908,16 @@ std::string FactoredDiagram::to_string_latex(int i_start, int a_start, int m_sta
     if (leaves_.size() + branches_.size() == 0) {
         *stream << "0";
     } else {
-        int internal_particles = 0, internal_holes = 0, external_particles = 0, external_holes = 0;
-
-        internal_particles = curr_triple_.internal_particles();
-
-        internal_holes = curr_triple_.internal_holes();
-
-        external_particles = curr_triple_.external_particles();
-
-        external_holes = curr_triple_.external_holes();
-
         if (level_ != 0) {
             *stream << "\\left(";
         }
         int new_i = i_start, new_a = a_start;
+        if (new_i == 0) {
+            new_i = external_inds_ + 1;
+        }
+        if (new_a == 0) {
+            new_a = external_inds_ + 1;
+        }
 
         size_t curr_pos = 0;
         for (auto const& leaf : leaves_) {
@@ -980,17 +925,17 @@ std::string FactoredDiagram::to_string_latex(int i_start, int a_start, int m_sta
             if (den < 0) {
                 *stream << '-';
                 den = -den;
-            } else if (curr_pos != 0) {
-                *stream << " + ";
             }
 
             if (den != 1) {
                 *stream << "\\frac{1}{" << den << '}';
             }
-            interaction_to_string_latex(leaf.get_interaction(), i_start, a_start, 1, 1, *stream);
-            increment_interaction_params(leaf.get_interaction(), &new_i, &new_a, nullptr, nullptr);
+            interaction_to_string_latex(leaf.get_interaction(), 1, 1, 1, 1, *stream);
 
             curr_pos++;
+            if (curr_pos <= leaves_.size() - 1) {
+                *stream << " + ";
+            }
         }
 
         curr_pos = 0;
@@ -1000,7 +945,9 @@ std::string FactoredDiagram::to_string_latex(int i_start, int a_start, int m_sta
         }
 
         for (auto const& branch : branches_) {
-            branch.to_string_latex(i_start, a_start, m_start + internal_holes, e_start + internal_particles, stream);
+            branch.to_string_latex(new_i - curr_triple_.external_holes(), new_a - curr_triple_.external_particles(),
+                                   m_start + curr_triple_.internal_holes(), e_start + curr_triple_.internal_particles(),
+                                   stream);
 
             curr_pos++;
 
@@ -1013,7 +960,8 @@ std::string FactoredDiagram::to_string_latex(int i_start, int a_start, int m_sta
             *stream << "\\right)";
         }
 
-        triple_string_latex(curr_triple_, new_i, new_a, m_start, e_start, *stream);
+        triple_string_latex(curr_triple_, new_i - curr_triple_.external_holes(),
+                            new_a - curr_triple_.external_particles(), m_start, e_start, *stream);
     }
 
     if (owns_stream) {

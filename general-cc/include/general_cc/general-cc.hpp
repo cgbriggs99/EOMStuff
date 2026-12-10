@@ -216,7 +216,7 @@ class PSI_API GeneralCC : public Wavefunction {
 
     int nocc_, nvirt_, navirt_, nbvirt_, max_iter_, diis_vectors_{8}, amps_print_;
 
-    double cc_energy_, e_conv_;
+    double cc_energy_, e_conv_, r_conv_;
 
     bool t1_transformed_{false}, energy_fia_{false}, energy_t1_{false}, canonical_{true}, diis_t1_{true},
         diis_t2_{true};

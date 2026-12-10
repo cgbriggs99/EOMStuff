@@ -42,6 +42,7 @@ GeneralCC::GeneralCC(diagram::Theory theory, SharedWavefunction ref_wfn, Options
     diis_t2_ = options.get_bool("DIIS_T2");
     diis_vectors_ = options.get_int("DIIS_VECTORS");
     amps_print_ = options.get_int("NUM_AMPS_PRINT");
+    r_conv_ = options.get_double("R_CONVERGENCE");
 
     log(2, "Allocating tensors.\n");
     Ca_ = std::make_shared<Tensor<double, 2>>("Alpha orbitals", ref_wfn->nmo(), ref_wfn->nmo());
@@ -172,6 +173,7 @@ GeneralCC::GeneralCC(diagram::Theory theory, SharedWavefunction ref_wfn, Options
     outfile->Printf("METHOD:        %s\n", options.get_str("METHOD").c_str());
     outfile->Printf("MAXITERS:      %d\n", max_iter_);
     outfile->Printf("E_CONVERGENCE: %le\n", e_conv_);
+    outfile->Printf("R_CONVERGENCE: %le\n", r_conv_);
     outfile->Printf("T1_TRANSFORM:  %s\n", (options.get_bool("T1_TRANSFORM")) ? true_str : false_str);
     outfile->Printf("SCF Reference: %s\n", options.get_str("REFERENCE").c_str());
     outfile->Printf("DIIS_VECTORS:  %d\n", diis_vectors_);

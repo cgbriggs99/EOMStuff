@@ -48,8 +48,8 @@ struct triplet final {
 
     Amplitude amp_type : 2;  // The type of amplitude.
     unsigned char amplitude : 6;
-    unsigned char connections
-        : 4;                      // For two-body operators, we can have up to 4. The larger width is for data packing.
+    unsigned char
+        connections : 4;          // For two-body operators, we can have up to 4. The larger width is for data packing.
     unsigned char particles : 4;  // Number of particle lines. Can be up to 2, unless there is only one connection.
 
     constexpr int external_particles() const noexcept { return amplitude - particles; }
@@ -110,7 +110,7 @@ void interaction_to_string_latex(Interaction interaction, int i_start, int a_sta
 [[nodiscard]] std::string interaction_to_string_latex(Interaction interaction, int i_start, int a_start, int m_start,
                                                       int e_start);
 
-void increment_interaction_params(Interaction interaction, int* i_start, int* a_start, int* m_start, int* e_start);
+void increment_interaction_params(Interaction interaction, int* i_start, int* a_start);
 
 // Based on the work of Kallay and Surjan.
 class Diagram {
@@ -220,10 +220,10 @@ class FactoredDiagram {
 
     void add_diagram(Diagram const& diagram);
 
-    std::string to_string(int i_start = 1, int a_start = 1, int m_start = 1, int e_start = 1,
+    std::string to_string(int i_start = 0, int a_start = 0, int m_start = 1, int e_start = 1,
                           std::ostringstream* stream = nullptr) const;
 
-    std::string to_string_latex(int i_start = 1, int a_start = 1, int m_start = 1, int e_start = 1,
+    std::string to_string_latex(int i_start = 0, int a_start = 0, int m_start = 1, int e_start = 1,
                                 std::ostringstream* stream = nullptr) const;
 
     std::string to_raw_string(int indent = 0, std::ostringstream* stream = nullptr) const;
@@ -234,7 +234,7 @@ class FactoredDiagram {
     std::list<Diagram> leaves_;
 
     triplet curr_triple_{Amplitude::T, 0, 0, 0};
-    int level_{0};
+    int level_{0}, external_inds_{-1};
 };
 // class LambdaDiagram {
 // public:

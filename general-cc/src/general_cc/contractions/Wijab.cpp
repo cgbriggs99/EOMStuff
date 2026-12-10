@@ -74,37 +74,15 @@ void GeneralCC::contract_Wijab(diagram::triplet const& amps_spec, DiskTensor<dou
         auto [KJ_mult, KJ_index] = get_product_table(K_inds, J_inds, nocc_);
         auto [CB_mult, CB_index] = get_product_table(C_inds, B_inds, nvirt_);
 
-        if (print_ >= 4) {
-            fprintln(*outfile->stream(), L_mult);
-            fprintln(*outfile->stream(), L_index);
-            fprintln(*outfile->stream(), D_mult);
-            fprintln(*outfile->stream(), D_index);
-            fprintln(*outfile->stream(), KJ_mult);
-            fprintln(*outfile->stream(), KJ_index);
-            fprintln(*outfile->stream(), CB_mult);
-            fprintln(*outfile->stream(), CB_index);
-        }
-
-        std::vector<Tensor<double, 2>> F_list;
-        std::vector<Tensor<double, 4>> W_list;
-
-        F_list.reserve(omp_get_max_threads());
-        W_list.reserve(omp_get_max_threads());
-
-        for (size_t i = 0; i < omp_get_max_threads(); i++) {
-            F_list.emplace_back("F", num_B, num_J);
-            W_list.emplace_back("W", num_C, num_K, num_B, num_J);
-        }
+        Tensor<double, 2> F{"F", num_B, num_J};
+        Tensor<double, 4> W{"W", num_C, num_K, num_B, num_J};
 
         // #pragma omp parallel for collapse(2)
-        for (size_t at = 0; at < num_At; at++) {
-            for (size_t it = 0; it < num_It; it++) {
-                auto& F = F_list[omp_get_thread_num()];
-                auto& W = W_list[omp_get_thread_num()];
+        if (amps_spec.amplitude == 1) {
+            for (size_t at = 0; at < num_At; at++) {
+                for (size_t it = 0; it < num_It; it++) {
+                    F.zero();
 
-                F.zero();
-
-                if (amps_spec.amplitude == 1) {
                     for (size_t b = 0; b < num_B; b++) {
                         if (D_mult(b, at) == 0) {
                             continue;
@@ -120,7 +98,42 @@ void GeneralCC::contract_Wijab(diagram::triplet const& amps_spec, DiskTensor<dou
                             F(b, j) = L_mult(j, it) * scale * (*t1_amps_)(d, L_index(j, it));
                         }
                     }
-                } else {
+
+                    // Form W.
+                    W.zero();
+                    for (size_t c = 0; c < num_C; c++) {
+                        for (size_t k = 0; k < num_K; k++) {
+                            for (size_t b = 0; b < num_B; b++) {
+                                if (CB_mult(c, b) == 0) {
+                                    continue;
+                                }
+                                for (size_t j = 0; j < num_J; j++) {
+                                    if (KJ_mult(k, j) == 0) {
+                                        continue;
+                                    }
+
+                                    W(c, k, b, j) =
+                                        KJ_mult(k, j) * CB_mult(c, b) * (*integral)(CB_index(c, b), KJ_index(k, j));
+                                }
+                            }
+                        }
+                    }
+
+                    auto out_view = (*out)(at, it, All, All);
+                    auto& out_tensor = out_view.get();
+
+                    tensor_algebra::einsum(
+                        1.0, Indices{index::C, index::K}, &out_tensor, 1.0 / static_cast<double>(denominator),
+                        Indices{index::C, index::K, index::B, index::J}, W, Indices{index::B, index::J}, F);
+                }
+            }
+        } else {
+            
+            
+            for (size_t at = 0; at < num_At; at++) {
+                for (size_t it = 0; it < num_It; it++) {
+                    F.zero();
+
                     for (size_t b = 0; b < num_B; b++) {
                         if (D_mult(b, at) == 0) {
                             continue;
@@ -138,34 +151,34 @@ void GeneralCC::contract_Wijab(diagram::triplet const& amps_spec, DiskTensor<dou
                             F(b, j) = L_mult(j, it) * scale * tn_tensor(L_index(j, it));
                         }
                     }
-                }
 
-                // Form W.
-                W.zero();
-                for (size_t c = 0; c < num_C; c++) {
-                    for (size_t k = 0; k < num_K; k++) {
-                        for (size_t b = 0; b < num_B; b++) {
-                            if (CB_mult(c, b) == 0) {
-                                continue;
-                            }
-                            for (size_t j = 0; j < num_J; j++) {
-                                if (KJ_mult(k, j) == 0) {
+                    // Form W.
+                    W.zero();
+                    for (size_t c = 0; c < num_C; c++) {
+                        for (size_t k = 0; k < num_K; k++) {
+                            for (size_t b = 0; b < num_B; b++) {
+                                if (CB_mult(c, b) == 0) {
                                     continue;
                                 }
+                                for (size_t j = 0; j < num_J; j++) {
+                                    if (KJ_mult(k, j) == 0) {
+                                        continue;
+                                    }
 
-                                W(c, k, b, j) =
-                                    KJ_mult(k, j) * CB_mult(c, b) * (*integral)(CB_index(c, b), KJ_index(k, j));
+                                    W(c, k, b, j) =
+                                        KJ_mult(k, j) * CB_mult(c, b) * (*integral)(CB_index(c, b), KJ_index(k, j));
+                                }
                             }
                         }
                     }
+
+                    auto out_view = (*out)(at, it, All, All);
+                    auto& out_tensor = out_view.get();
+
+                    tensor_algebra::einsum(
+                        1.0, Indices{index::C, index::K}, &out_tensor, 1.0 / static_cast<double>(denominator),
+                        Indices{index::C, index::K, index::B, index::J}, W, Indices{index::B, index::J}, F);
                 }
-
-                auto out_view = (*out)(at, it, All, All);
-                auto& out_tensor = out_view.get();
-
-                tensor_algebra::einsum(
-                    1.0, Indices{index::C, index::K}, &out_tensor, 1.0 / static_cast<double>(denominator),
-                    Indices{index::C, index::K, index::B, index::J}, W, Indices{index::B, index::J}, F);
             }
         }
     } else {

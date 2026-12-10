@@ -78,6 +78,7 @@ double GeneralCC::compute_energy() {
     outfile->Printf(
         "-------------------------------------------------------------------------------------------------------\n");
 
+    double rmsd = 0.0;
     do {
         prev_energy = energy;
 
@@ -122,8 +123,6 @@ double GeneralCC::compute_energy() {
         energy = compute_iteration_energy();
         log(3, "Calculating the root-mean-squared difference between the current and previous t1 and t2 amplitudes.\n");
 
-        double rmsd = 0.0;
-
         auto t2_view = (*tn_amps_[0])(All, All);
         auto& t2_amps = t2_view.get();
         *prev_t2 -= t2_amps;
@@ -164,11 +163,11 @@ double GeneralCC::compute_energy() {
         log(3, "Finished iteration.\n");
 
         cycles++;
-    } while (cycles < max_iter_ && std::abs(energy - prev_energy) > e_conv_);
+    } while (cycles < max_iter_ && (std::abs(energy - prev_energy) > e_conv_ || rmsd > r_conv_));
 
     print_t_amps();
 
-    if (std::abs(energy - prev_energy) > e_conv_) {
+    if (std::abs(energy - prev_energy) > e_conv_ || rmsd > r_conv_) {
         throw std::runtime_error("General CC iterations did not converge!");
     }
 
@@ -214,7 +213,7 @@ double GeneralCC::d1_diagnostic() const {
         }
     }
 
-    return std::sqrt(out / 2);
+    return std::sqrt(out);
 }
 
 double GeneralCC::d2_diagnostic() const {
@@ -258,7 +257,7 @@ double GeneralCC::d2_diagnostic() const {
 
             auto occ_view = occ(i, All);
 
-            tensor_algebra::einsum(1.0, Indices{index::j}, &occ_view, 2.0, Indices{index::j, index::B, index::k}, temp3,
+            tensor_algebra::einsum(1.0, Indices{index::j}, &occ_view, 1.0, Indices{index::j, index::B, index::k}, temp3,
                                    Indices{index::B, index::k}, temp1);
         }
 
@@ -285,7 +284,7 @@ double GeneralCC::d2_diagnostic() const {
             }
 
             auto virt_view = virt(a, All);
-            tensor_algebra::einsum(1.0, Indices{index::b}, &virt_view, 2.0, Indices{index::b, index::c, index::J},
+            tensor_algebra::einsum(1.0, Indices{index::b}, &virt_view, 1.0, Indices{index::b, index::c, index::J},
                                    temp4, Indices{index::c, index::J}, temp2);
         }
 
@@ -307,7 +306,7 @@ double GeneralCC::d2_diagnostic() const {
         }
     }
 
-    return std::sqrt(out / 2);
+    return std::sqrt(out);
 }
 
 }  // namespace psi::general_cc

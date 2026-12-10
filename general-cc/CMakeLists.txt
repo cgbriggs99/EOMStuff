@@ -53,8 +53,7 @@ find_package(OpenMP COMPONENTS CXX C Fortran REQUIRED)
 
 find_package(psi4 1 REQUIRED)
 
-find_package(Einsums REQUIRED)
-
+find_package(Einsums 1.1.7 REQUIRED)
 find_package(diagrams REQUIRED)
 
 include(FetchContent)

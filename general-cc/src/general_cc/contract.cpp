@@ -355,131 +355,59 @@ void GeneralCC::contract_with_intermediate(diagram::triplet const& amps_spec,
 
     const bool no_CK = (C_inds == 0 && K_inds == 0);
 
-    //    if (no_CK) {
-    //        std::vector<Tensor<double, 2>> F_list;
-    //        std::vector<Tensor<double, 1>> V_list;
-    //
-    //        F_list.reserve(omp_get_max_threads());
-    //        for (size_t i = 0; i < omp_get_max_threads(); i++) {
-    //            F_list.emplace_back("F", num_B, num_J);
-    //            V_list.emplace_back("V", num_Io);
-    //        }
-    //
-    // #pragma omp parallel for collapse(2)
-    //        for (size_t at = 0; at < num_At; at++) {
-    //            for (size_t it = 0; it < num_It; it++) {
-    //                auto& F = F_list[omp_get_thread_num()];
-    //                auto& V = V_list[omp_get_thread_num()];
-    //
-    //                if (std::get<0>(amps_spec) == 1) {
-    //                    for (size_t j = 0; j < num_J; j++) {
-    //                        if (L_mult(j, it) == 0) {
-    //                            continue;
-    //                        }
-    //
-    //                        for (size_t b = 0; b < num_B; b++) {
-    //                            if (D_mult(b, at) == 0) {
-    //                                continue;
-    //                            }
-    //
-    //                            F(b, j) = L_mult(j, it) * D_mult(b, at) * (*t1_amps_)(D_index(b, at), L_index(j, it));
-    //                        }
-    //                    }
-    //                } else {
-    //                    for (size_t j = 0; j < num_J; j++) {
-    //                        if (L_mult(j, it) == 0) {
-    //                            continue;
-    //                        }
-    //
-    //                        auto tn_view = (*tn_amps_[std::get<0>(amps_spec) - 2])(All, L_index(j, it));
-    //                        auto& tn_tensor = tn_view.get();
-    //
-    //                        const double scale = L_mult(j, it);
-    //
-    //                        for (size_t b = 0; b < num_B; b++) {
-    //                            if (D_mult(b, at) == 0) {
-    //                                continue;
-    //                            }
-    //
-    //                            F(b, j) = scale * D_mult(b, at) * tn_tensor(D_index(b, at));
-    //                        }
-    //                    }
-    //                }
-    //
-    //                for (size_t ao = 0; ao < num_Ao; ao++) {
-    //                    if (An_mult(ao, at) == 0) {
-    //                        continue;
-    //                    }
-    //                    auto out_view = (*out)(An_index(ao, at), All, 0, 0);
-    //                    auto& out_tensor = out_view.get();
-    //
-    //                    // Form W.
-    //
-    //                    auto W_view = intermediate(ao, All, All, All);
-    //                    auto const& W_tensor = W_view.get();
-    //
-    //                    tensor_algebra::einsum(1.0, Indices{index::I}, &V, static_cast<double>(An_mult(ao, at)),
-    //                                           Indices{index::I, index::B, index::J}, W_tensor, Indices{index::B,
-    //                                           index::J}, F);
-    //
-    //                    for (size_t io = 0; io < num_Io; io++) {
-    //                        if (In_mult(io, it) == 0) {
-    //                            continue;
-    //                        }
-    //                        out_tensor(In_index(io, it)) += In_mult(io, it) * V(io);
-    //                    }
-    //                }
-    //            }
-    //        }
-    //    } else {
-    std::vector<Tensor<double, 2>> F_list;
-    std::vector<Tensor<double, 4>> W_list;
+    std::unique_ptr<einsums::DiskView<double, 2, 2>> t_cache{nullptr};
+    einsums::Dim<2> t_position;
 
-    F_list.reserve(omp_get_max_threads());
-    W_list.reserve(omp_get_max_threads());
-    for (size_t i = 0; i < omp_get_max_threads(); i++) {
-        F_list.emplace_back("F", num_B, num_J);
-        W_list.emplace_back("W", num_C, num_K, num_B, num_J);
+    std::shared_ptr<einsums::DiskTensor<double, 2>> t_amps{nullptr};
+
+    if (amps_spec.amplitude > 1) {
+        t_amps = tn_amps_[amps_spec.amplitude - 2];
     }
 
+    einsums::Tensor<double, 2> F("F intermediate", num_B, num_J);
+    einsums::Tensor<double, 4> W("W intermediate", num_C, num_K, num_B, num_J);
     // #pragma omp parallel for collapse(2)
     for (size_t at = 0; at < num_At; at++) {
         for (size_t it = 0; it < num_It; it++) {
-            auto& F = F_list[omp_get_thread_num()];
-            auto& W = W_list[omp_get_thread_num()];
             F.zero();
 
             if (amps_spec.amplitude == 1) {
-                for (size_t j = 0; j < num_J; j++) {
-                    if (L_mult(j, it) == 0) {
+                for (size_t b = 0; b < num_B; b++) {
+                    const auto D_scale = D_mult(b, at);
+                    if (D_scale == 0) {
                         continue;
                     }
-                    const double scale = L_mult(j, it);
-
-                    for (size_t b = 0; b < num_B; b++) {
-                        if (D_mult(b, at) == 0) {
+                    for (size_t j = 0; j < num_J; j++) {
+                        const auto L_scale = L_mult(j, it);
+                        if (L_scale == 0) {
                             continue;
                         }
 
-                        F(b, j) = scale * D_mult(b, at) * (*t1_amps_)(D_index(b, at), L_index(j, it));
+                        F(b, j) = D_scale * L_scale * (*t1_amps_)(D_index(b, at), L_index(j, it));
                     }
                 }
             } else {
                 for (size_t b = 0; b < num_B; b++) {
-                    if (D_mult(b, at) == 0) {
+                    const auto D_scale = D_mult(b, at);
+                    if (D_scale == 0) {
                         continue;
                     }
 
-                    const double scale = D_mult(b, at);
-                    auto tn_view = (*tn_amps_[amps_spec.amplitude - 2])(D_index(b, at), All);
-                    auto& tn_tensor = tn_view.get();
+                    const size_t D_base = D_index(b, at);
+                    const size_t D_offset = D_base % default_block_size;
 
                     for (size_t j = 0; j < num_J; j++) {
-                        if (L_mult(j, it) == 0) {
+                        const auto L_scale = L_mult(j, it);
+                        if (L_scale == 0) {
                             continue;
                         }
 
-                        F(b, j) = L_mult(j, it) * scale * tn_tensor(L_index(j, it));
+                        const size_t L_base = L_index(j, it);
+                        const size_t L_offset = L_base % default_block_size;
+
+                        detail::cache_view(&t_cache, &t_position, *t_amps, einsums::Dim{D_base, L_base});
+
+                        F(b, j) = D_scale * L_scale * t_cache->get().operator()(D_offset, L_offset);
                     }
                 }
             }
@@ -613,25 +541,31 @@ double GeneralCC::energy_contract() const {
                                Indices{index::a, index::i}, *W_x_x_ab_ij);
 
         if (energy_t1_ && t1_amps_) {
-#pragma omp parallel for collapse(2) reduction(+ : term3)
+            Tensor<double, 2> temp1{"Temp", nvirt_, nocc_}, temp2{"Temp2", nvirt_, nocc_};
+            temp1.zero();
             for (size_t a = 0; a < nvirt_; a++) {
-                for (size_t b = 0; b < nvirt_; b++) {
-                    if (b >= a) {
-                        continue;
-                    }
+                for (size_t i = 0; i < nocc_; i++) {
+                    temp2.zero();
+                    for (size_t b = 0; b < nvirt_; b++) {
+                        if (b == a) {
+                            continue;
+                        }
+                        const double d_scale = (a > b) ? 1.0 : -1.0;
+                        const size_t ab = (a > b) ? ((a * (a - 1)) / 2 + b) : ((b * (b - 1)) / 2 + a);
+                        for (size_t j = 0; j < nocc_; j++) {
+                            if (j == i) {
+                                continue;
+                            }
+                            double l_scale = (i > j) ? 1.0 : -1.0;
 
-                    size_t ab = (a * (a - 1)) / 2 + b;
+                            const size_t ij = (i > j) ? ((i * (i - 1)) / 2 + j) : ((j * (j - 1)) / 2 + i);
 
-                    auto W_view = (*W_x_x_ab_ij)(ab, All);
-
-                    double sum = 0;
-                    for (size_t i = 0; i < nocc_; i++) {
-                        for (size_t j = 0; j < i; j++) {
-                            size_t ij = (i * (i - 1)) / 2 + j;
-                            sum += 0.5 * (*t1_amps_)(a, i) * (*t1_amps_)(b, j) * W_view(ij);
+                            temp2(b, j) = (*W_x_x_ab_ij)(ab, ij) * d_scale * l_scale;
                         }
                     }
-                    term3 += sum;
+
+                    tensor_algebra::einsum(1.0, Indices{}, &term3, 0.5 * (*t1_amps_)(a, i), Indices{index::b, index::j}, temp2,
+                                           Indices{index::b, index::j}, *t1_amps_);
                 }
             }
         }
@@ -684,7 +618,7 @@ double GeneralCC::energy_contract() const {
         }
     }
 
-    log(2, "Energy contributions by term: %.16lf + %.16lf + %.16lf = %.16lf\n", term1, term2, term3,
+    log(3, "Energy contributions by term: %.16lf + %.16lf + %.16lf = %.16lf\n", term1, term2, term3,
         term1 + term2 + term3);
     return term1 + term2 + term3;
 }

@@ -67,128 +67,148 @@ void GeneralCC::contract_Wabcd(diagram::triplet const& amps_spec, DiskTensor<dou
             outfile->Printf("Denominator: %d\n", denominator);
         }
 
-        //        if (C_inds == 0) {
-        //            std::vector<Tensor<double, 1>> F_list;
-        //            std::vector<Tensor<double, 1>> V_list;
-        //
-        //            F_list.reserve(omp_get_max_threads());
-        //            for (size_t i = 0; i < omp_get_max_threads(); i++) {
-        //                F_list.emplace_back("F", num_B);
-        //                V_list.emplace_back("V", num_Ao);
-        //            }
-        //
-        // #pragma omp parallel for collapse(2)
-        //            for (size_t at = 0; at < num_At; at++) {
-        //                for (size_t it = 0; it < num_It; it++) {
-        //                    auto& F = F_list[omp_get_thread_num()];
-        //                    auto& V = V_list[omp_get_thread_num()];
-        //
-        //                    if (std::get<0>(amps_spec) == 1) {
-        //                        for (size_t b = 0; b < num_B; b++) {
-        //                            if (D_mult(b, at) == 0) {
-        //                                continue;
-        //                            }
-        //
-        //                            F(b) = D_mult(b, at) * (*t1_amps_)(D_index(b, at), it);
-        //                        }
-        //
-        //                    } else {
-        //                        auto tn_view = (*tn_amps_[std::get<0>(amps_spec) - 2])(All, it);
-        //                        auto& tn_tensor = tn_view.get();
-        //
-        //                        for (size_t b = 0; b < num_B; b++) {
-        //                            if (D_mult(b, at) == 0) {
-        //                                continue;
-        //                            }
-        //
-        //                            F(b) = D_mult(b, at) * tn_tensor(D_index(b, at));
-        //                        }
-        //                    }
-        //                    auto out_view = (*out)(All, it, 0, 0);
-        //                    auto& out_tensor = out_view.get();
-        //
-        //                    tensor_algebra::einsum(1.0, Indices{index::A}, &V, 1.0 / static_cast<double>(denominator),
-        //                                           Indices{index::A, index::B}, *integral, Indices{index::B}, F);
-        //
-        //                    for (size_t ao = 0; ao < num_Ao; ao++) {
-        //                        if (An_mult(ao, at) == 0) {
-        //                            continue;
-        //                        }
-        //
-        //                        out_tensor(An_index(ao, at)) += An_mult(ao, at) * V(ao);
-        //                    }
-        //                }
-        //            }
-        //        } else {
-        std::vector<Tensor<double, 1>> F_list;
-        std::vector<Tensor<double, 2>> W_list;
+        std::unique_ptr<einsums::DiskView<double, 2, 2>> t_cache{nullptr};
+        einsums::Dim<2> t_pos;
 
-        F_list.reserve(omp_get_max_threads());
-        W_list.reserve(omp_get_max_threads());
+        std::shared_ptr<einsums::DiskTensor<double, 2>> t_amps;
 
-        for (size_t i = 0; i < omp_get_max_threads(); i++) {
-            F_list.emplace_back("F", num_B);
-            W_list.emplace_back("W", num_C, num_B);
+        if (amps_spec.amplitude > 1) {
+            t_amps = tn_amps_[amps_spec.amplitude - 2];
         }
 
         // #pragma omp parallel for collapse(2)
-        for (size_t at = 0; at < num_At; at++) {
-            for (size_t it = 0; it < num_It; it++) {
-                auto& F = F_list[omp_get_thread_num()];
-                auto& W = W_list[omp_get_thread_num()];
-                F.zero();
+        if (num_C == 1) {
+            einsums::Tensor<double, 1> F{"F temp", num_B};
 
-                if (amps_spec.amplitude == 1) {
-                    for (size_t b = 0; b < num_B; b++) {
-                        if (D_mult(b, at) == 0) {
-                            continue;
-                        }
+            std::unique_ptr<einsums::DiskView<double, 4, 4>> out_cache{nullptr};
+            einsums::Dim<4> out_pos, out_blocks{default_block_size, default_block_size, 1, 1};
 
-                        F(b) = D_mult(b, at) * (*t1_amps_)(D_index(b, at), it);
-                    }
+            if (amps_spec.amplitude == 1) {
+                for (size_t it = 0; it < num_It; it++) {
+                    const size_t It_offset = it % default_block_size;
+                    for (size_t ao = 0; ao < num_Ao; ao++) {
+                        // Form W.
 
-                } else {
-                    auto tn_view = (*tn_amps_[amps_spec.amplitude - 2])(All, it);
-                    auto& tn_tensor = tn_view.get();
+                        const size_t An_base = ao;
+                        const size_t An_offset = An_base % default_block_size;
 
-                    for (size_t b = 0; b < num_B; b++) {
-                        if (D_mult(b, at) == 0) {
-                            continue;
-                        }
+                        detail::cache_view_tuned(&out_cache, &out_pos, *out, einsums::Dim{An_base, it, 0, 0},
+                                                 out_blocks);
 
-                        F(b) = D_mult(b, at) * tn_tensor(D_index(b, at));
+                        tensor_algebra::einsum(1.0, Indices{}, out_cache->get().data(An_offset, It_offset, 0, 0),
+                                               1.0 / static_cast<double>(denominator), Indices{index::B},
+                                               integral->operator()(ao, All), Indices{index::B}, (*t1_amps_)(All, it));
                     }
                 }
+            } else {
+                for (size_t at = 0; at < num_At; at++) {
+                    for (size_t it = 0; it < num_It; it++) {
+                        const size_t It_offset = it % default_block_size;
+                        F.zero();
 
-                for (size_t ao = 0; ao < num_Ao; ao++) {
-                    if (An_mult(ao, at) == 0) {
-                        continue;
-                    }
-
-                    // Form W.
-                    W.zero();
-                    auto W_view = (*integral)(ao, All);
-                    for (size_t c = 0; c < num_C; c++) {
                         for (size_t b = 0; b < num_B; b++) {
-                            if (CB_mult(c, b) == 0) {
+                            const double D_scale = D_mult(b, at);
+                            if (D_scale == 0) {
                                 continue;
                             }
 
-                            W(c, b) = CB_mult(c, b) * W_view(CB_index(c, b));
+                            const size_t D_base = D_index.subscript(b, at);
+                            const size_t D_offset = D_base % default_block_size;
+
+                            detail::cache_view(&t_cache, &t_pos, *t_amps, einsums::Dim{D_base, it});
+
+                            F.subscript(b) = t_cache->get().subscript(D_offset, It_offset);
+                        }
+
+                        for (size_t ao = 0; ao < num_Ao; ao++) {
+                            const double An_scale = An_mult.subscript(ao, at);
+                            if (An_scale == 0) {
+                                continue;
+                            }
+
+                            // Form W.
+
+                            const size_t An_base = An_index.subscript(ao, at);
+                            const size_t An_offset = An_base % default_block_size;
+
+                            detail::cache_view_tuned(&out_cache, &out_pos, *out, einsums::Dim{An_base, it, 0, 0},
+                                                     out_blocks);
+
+                            tensor_algebra::einsum(1.0, Indices{}, out_cache->get().data(An_offset, It_offset, 0, 0),
+                                                   An_scale / static_cast<double>(denominator), Indices{index::B},
+                                                   integral->operator()(ao, All), Indices{index::B}, F);
+                        }
+                    }
+                }
+            }
+        } else {
+            einsums::Tensor<double, 1> F{"F temp", num_B};
+            einsums::Tensor<double, 2> W{"W temp", num_C, num_B};
+            for (size_t at = 0; at < num_At; at++) {
+                for (size_t it = 0; it < num_It; it++) {
+                    F.zero();
+                    const size_t It_offset = it % default_block_size;
+
+                    if (amps_spec.amplitude == 1) {
+                        for (size_t b = 0; b < num_B; b++) {
+                            const double D_scale = D_mult.subscript(b, at);
+                            if (D_scale == 0) {
+                                continue;
+                            }
+
+                            F(b) = D_scale * (*t1_amps_).subscript(D_index(b, at), it);
+                        }
+
+                    } else {
+                        auto tn_view = (*tn_amps_[amps_spec.amplitude - 2])(All, it);
+                        auto& tn_tensor = tn_view.get();
+
+                        for (size_t b = 0; b < num_B; b++) {
+                            const double D_scale = D_mult.subscript(b, at);
+                            if (D_scale == 0) {
+                                continue;
+                            }
+
+                            const size_t D_base = D_index.subscript(b, at);
+                            const size_t D_offset = D_base % default_block_size;
+
+                            detail::cache_view(&t_cache, &t_pos, *t_amps, einsums::Dim{D_base, it});
+
+                            F.subscript(b) = D_scale * t_cache->get().subscript(D_offset, It_offset);
                         }
                     }
 
-                    auto out_view = (*out)(An_index(ao, at), it, All, All);
-                    auto& out_tensor = out_view.get();
-                    auto out_view2 = out_tensor(All, 0);
+                    for (size_t ao = 0; ao < num_Ao; ao++) {
+                        const double An_scale = An_mult.subscript(ao, at);
+                        if (An_scale == 0) {
+                            continue;
+                        }
 
-                    tensor_algebra::einsum(1.0, Indices{index::C}, &out_view2,
-                                           static_cast<double>(An_mult(ao, at)) / static_cast<double>(denominator),
-                                           Indices{index::C, index::B}, W, Indices{index::B}, F);
+                        // Form W.
+                        W.zero();
+                        auto W_view = (*integral)(ao, All);
+                        for (size_t c = 0; c < num_C; c++) {
+                            for (size_t b = 0; b < num_B; b++) {
+                                auto CB_scale = CB_mult.subscript(c, b);
+                                if (CB_scale == 0) {
+                                    continue;
+                                }
+
+                                W.subscript(c, b) = CB_scale * W_view.subscript(CB_index.subscript(c, b));
+                            }
+                        }
+
+                        auto out_view = (*out)(An_index(ao, at), it, All, All);
+                        auto& out_tensor = out_view.get();
+                        auto out_view2 = out_tensor(All, 0);
+
+                        tensor_algebra::einsum(1.0, Indices{index::C}, &out_view2,
+                                               static_cast<double>(An_scale) / static_cast<double>(denominator),
+                                               Indices{index::C, index::B}, W, Indices{index::B}, F);
+                    }
                 }
             }
         }
-        //        }
     } else {
         //        Tensor<double, 3> *B_Qab;
         //
@@ -213,18 +233,19 @@ void GeneralCC::contract_Wabcd(diagram::triplet const& amps_spec, DiskTensor<dou
         //                for (size_t b = 0; b < a; b++, Ao++) {
         //                    auto B_view_2 = (*B_Qab)(All, b, All);
         //
-        //                    tensor_algebra::einsum(Indices { index::c, index::d }, &W_cd, Indices { index::Q, index::c
+        //                    tensor_algebra::einsum(Indices { index::c, index::d }, &W_cd, Indices { index::Q,
+        //                    index::c
         //                    }, B_view_1, Indices {
         //                            index::Q, index::d }, B_view_2);
         //
         //                    auto out_view = (*out)(Ao, All, All, 0);
         //                    auto &out_tensor = out_view.get();
         //
-        //                    tensor_algebra::einsum(1.0, Indices { index::C, index::I }, &out_tensor, 1.0, Indices {
-        //                    index::B, index::C }, W_cd,
+        //                    tensor_algebra::einsum(1.0, Indices { index::C, index::I }, &out_tensor, 1.0, Indices
+        //                    { index::B, index::C }, W_cd,
         //                            Indices { index::B, index::I }, *t1_amps_);
-        //                    tensor_algebra::einsum(1.0, Indices { index::C, index::I }, &out_tensor, -1.0, Indices {
-        //                    index::C, index::B }, W_cd,
+        //                    tensor_algebra::einsum(1.0, Indices { index::C, index::I }, &out_tensor, -1.0, Indices
+        //                    { index::C, index::B }, W_cd,
         //                            Indices { index::B, index::I }, *t1_amps_);
         //                }
         //            }
@@ -235,9 +256,9 @@ void GeneralCC::contract_Wabcd(diagram::triplet const& amps_spec, DiskTensor<dou
         //            nullptr, nullptr, nullptr, &num_At,
         //                    &num_Ao, &num_I, nullptr, &num_B, nullptr, &num_C, nullptr);
         //
-        //            auto const[D_mult, D_inds] = get_product_table(std::get < 1 > (amps_spec), order - std::get < 1 >
-        //            (amps_spec), nvirt_); auto const[An_mult, An_inds] = get_product_table(2, order - std::get < 1 >
-        //            (amps_spec), nvirt_);
+        //            auto const[D_mult, D_inds] = get_product_table(std::get < 1 > (amps_spec), order - std::get <
+        //            1 > (amps_spec), nvirt_); auto const[An_mult, An_inds] = get_product_table(2, order - std::get
+        //            < 1 > (amps_spec), nvirt_);
         //
         //            Tensor<double, 2> W_cd { "W cd", nvirt_, nvirt_ };
         //            Tensor<double, 1> temp_v { "temp v", num_B };
@@ -275,11 +296,11 @@ void GeneralCC::contract_Wabcd(diagram::triplet const& amps_spec, DiskTensor<dou
         //
         //                            auto b_view = (*B_Qab)(All, b, All);
         //                            // Compute the block of the <ab||cd> tensor.
-        //                            tensor_algebra::einsum(Indices { index::c, index::d }, &W_cd, Indices { index::Q,
-        //                            index::c }, a_view, Indices {
+        //                            tensor_algebra::einsum(Indices { index::c, index::d }, &W_cd, Indices {
+        //                            index::Q, index::c }, a_view, Indices {
         //                                    index::Q, index::d }, b_view);
-        //                            tensor_algebra::einsum(1.0, Indices { index::c, index::d }, &W_cd, -1.0, Indices {
-        //                            index::Q, index::d }, a_view,
+        //                            tensor_algebra::einsum(1.0, Indices { index::c, index::d }, &W_cd, -1.0,
+        //                            Indices { index::Q, index::d }, a_view,
         //                                    Indices { index::Q, index::c }, b_view);
         //
         //                            size_t An = An_inds(Ao, At);
