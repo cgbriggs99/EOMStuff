@@ -38,6 +38,7 @@
 #include <diagrams/theory-input.hpp>
 #include <general_cc/general-cc.hpp>
 #include <Einsums/Runtime.hpp>
+#include <cfenv>
 
 namespace psi {
 namespace general_cc {
@@ -80,9 +81,19 @@ extern "C" PSI_API SharedWavefunction general_cc(SharedWavefunction ref_wfn, Opt
 
     H5Eset_auto(H5E_DEFAULT, (H5E_auto2_t)H5Eprint2, static_cast<void*>(stdout));
 
+    auto rounding_mode = std::fegetround();
+    auto retval = std::fesetround(FE_TOWARDZERO);
+
+    if (retval != 0) {
+        std::perror("Could not set rounding mode! Results may be inaccurate. Setting back to previous mode.\n");
+        std::fesetround(rounding_mode);
+    }
+
     auto out_wfn = std::make_shared<GeneralCC>(theory, ref_wfn, options);
 
     double energy = out_wfn->compute_energy();
+
+    std::fesetround(rounding_mode);
 
     // Typically you would build a new wavefunction and populate it with data
     return out_wfn;

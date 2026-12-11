@@ -54,6 +54,8 @@ void GeneralCC::contract_Fab(diagram::triplet const& amps_spec, einsums::DiskTen
         std::unique_ptr<DiskView<double, 4, 4>> out_cache{nullptr};
         Dim<2> cache_pos;
         Dim<4> out_cache_pos;
+        
+        std::shared_ptr<einsums::DiskTensor<double, 2>> t_amps = tn_amps_[order - 2];
 
         for (size_t I = 0; I < num_I; I++) {
             const size_t view_I = I % default_block_size;
@@ -61,7 +63,7 @@ void GeneralCC::contract_Fab(diagram::triplet const& amps_spec, einsums::DiskTen
                 temp_v.zero();
 
                 for (size_t B = 0; B < nvirt_; B++) {
-                    if (virt_mult(B, At) == 0) {
+                    if (virt_mult.subscript(B, At) == 0) {
                         continue;
                     }
 
@@ -69,12 +71,12 @@ void GeneralCC::contract_Fab(diagram::triplet const& amps_spec, einsums::DiskTen
                     size_t view_D = D % default_block_size;
 
                     // Cache the T tensor.
-                    detail::cache_view(&t_cache, &cache_pos, *tn_amps_[order - 2], Dim<2>{D, I});
+                    detail::cache_view(&t_cache, &cache_pos, *t_amps, Dim<2>{D, I});
 
                     auto const& t_tensor = t_cache->get();
 
                     // Compute the element.
-                    temp_v(B) = virt_mult(B, At) * t_tensor(view_D, view_I);
+                    temp_v(B) = virt_mult.subscript(B, At) * t_tensor.subscript(view_D, view_I);
                 }
 
                 for (size_t Ao = 0; Ao < nvirt_; Ao++) {

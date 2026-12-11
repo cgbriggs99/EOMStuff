@@ -63,6 +63,7 @@ MAKE_INDEX(ab)
 MAKE_INDEX(cd)
 
 namespace psi::general_cc {
+
 ConvTEIMethod::ConvTEIMethod(std::shared_ptr<einsums::Tensor<double, 4>> tei) : TEI_{tei} {}
 DFMethod::DFMethod(std::shared_ptr<einsums::Tensor<double, 3>> B) : B_{B} {}
 
@@ -216,18 +217,69 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
             }
         }
 
+        psi::timer_on("Symmetrizing repulsion integrals.");
+
+        for (int p = 0; p < nbf; p++) {
+            for (int q = 0; q < nbf; q++) {
+                for (int s = 0; s < q; s++) {
+                    double value = unwrapped(p, q, p, s) + unwrapped(p, q, s, p) + unwrapped(q, p, p, s) +
+                                   unwrapped(q, p, s, p) + unwrapped(p, s, p, q) + unwrapped(p, s, q, p) +
+                                   unwrapped(s, p, p, q) + unwrapped(s, p, q, p);
+                    value /= 8;
+                    unwrapped(p, q, p, s) = value;
+                    unwrapped(p, q, s, p) = value;
+                    unwrapped(q, p, p, s) = value;
+                    unwrapped(q, p, s, p) = value;
+                    unwrapped(p, s, p, q) = value;
+                    unwrapped(p, s, q, p) = value;
+                    unwrapped(s, p, p, q) = value;
+                    unwrapped(s, p, q, p) = value;
+                }
+
+                for (int r = 0; r < p; r++) {
+                    for (int s = 0; s < r; s++) {
+                        double value = unwrapped(p, q, r, s) + unwrapped(p, q, s, r) + unwrapped(q, p, r, s) +
+                                       unwrapped(q, p, s, r) + unwrapped(r, s, p, q) + unwrapped(r, s, q, p) +
+                                       unwrapped(s, r, p, q) + unwrapped(s, r, q, p);
+                        value /= 8;
+                        unwrapped(p, q, r, s) = value;
+                        unwrapped(p, q, s, r) = value;
+                        unwrapped(q, p, r, s) = value;
+                        unwrapped(q, p, s, r) = value;
+                        unwrapped(r, s, p, q) = value;
+                        unwrapped(r, s, q, p) = value;
+                        unwrapped(s, r, p, q) = value;
+                        unwrapped(s, r, q, p) = value;
+                    }
+                }
+            }
+        }
+
+        psi::timer_off("Symmetrizing repulsion integrals.");
+
         integrals_.full = new detail::FullIntegrals();
 
         ConvTEIMethod tei_transform{out};
         psi::timer_on("Transforming <ab||ij>.");
-
-        // Note p1 < p2. In this case, a < b and i < j.
 
         {
             outfile->Printf("Transforming and sorting <ab||ij>...\n");
             std::shared_ptr<einsums::Tensor<double, 4>> TEI_aa_abij, TEI_ab_abij, TEI_bb_abij;
 
             TEI_aa_abij = tei_transform.contract_tei(Ca_virt, Ca_occ, Ca_virt, Ca_occ);
+
+            for (int a = 0; a < navirt_; a++) {
+                for (int b = 0; b <= a; b++) {
+                    for (int i = 0; i < nalpha(); i++) {
+                        for (int j = 0; j <= i; j++) {
+                            double value = TEI_aa_abij->operator()(a, b, i, j) + TEI_aa_abij->operator()(b, a, j, i);
+                            value /= 2;
+                            TEI_aa_abij->operator()(a, b, i, j) = value;
+                            TEI_aa_abij->operator()(b, a, j, i) = value;
+                        }
+                    }
+                }
+            }
 
             if (rhf) {
                 if (print_ > 2) {
@@ -244,6 +296,20 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
                     outfile->Printf("\tFinished AB and BA\n");
                 }
                 TEI_bb_abij = tei_transform.contract_tei(Cb_virt, Cb_occ, Cb_virt, Cb_occ);
+
+                for (int a = 0; a < nbvirt_; a++) {
+                    for (int b = 0; b < a; b++) {
+                        for (int i = 0; i < nbeta(); i++) {
+                            for (int j = 0; j < nbeta(); j++) {
+                                double value =
+                                    TEI_bb_abij->operator()(a, b, i, j) + TEI_bb_abij->operator()(b, a, j, i);
+                                value /= 2;
+                                TEI_bb_abij->operator()(a, b, i, j) = value;
+                                TEI_bb_abij->operator()(b, a, j, i) = value;
+                            }
+                        }
+                    }
+                }
                 if (print_ > 2) {
                     outfile->Printf("\tFinished BB\n");
                 }
@@ -254,7 +320,6 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
             integrals_.full->W_ab_ij_x_x->zero();
 
-#pragma omp parallel for collapse(2)
             for (int a = 0; a < nvirt_; a++) {
                 for (int b = 0; b < nvirt_; b++) {
                     if (b >= a) {
@@ -266,6 +331,7 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
 
                     for (int i = 0, ij_ind = 0; i < nocc_; i++) {
                         const bool spin_i = i < nalpha();
+
                         for (int j = 0; j < i; j++, ij_ind++) {
                             const bool spin_j = j < nalpha();
 
@@ -305,6 +371,7 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
                 }
             }
         }
+
         psi::timer_off("Transforming <ab||ij>.");
 
         psi::timer_on("Transforming <ab||cd>.");
@@ -312,6 +379,19 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
             outfile->Printf("Transforming and sorting <ab||cd>...\n");
             std::shared_ptr<einsums::Tensor<double, 4>> TEI_aa_abcd, TEI_ab_abcd, TEI_bb_abcd;
             TEI_aa_abcd = tei_transform.contract_tei(Ca_virt, Ca_virt, Ca_virt, Ca_virt);
+
+            for (int a = 0; a < navirt_; a++) {
+                for (int b = 0; b <= a; b++) {
+                    for (int c = 0; c < navirt_; c++) {
+                        for (int d = 0; d <= c; d++) {
+                            double value = TEI_aa_abcd->operator()(a, b, c, d) + TEI_aa_abcd->operator()(b, a, d, c);
+                            value /= 2;
+                            TEI_aa_abcd->operator()(a, b, c, d) = value;
+                            TEI_aa_abcd->operator()(b, a, d, c) = value;
+                        }
+                    }
+                }
+            }
 
             if (rhf) {
                 if (print_ > 2) {
@@ -328,6 +408,19 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
                     outfile->Printf("\tFinished AB and BA\n");
                 }
                 TEI_bb_abcd = tei_transform.contract_tei(Cb_virt, Cb_virt, Cb_virt, Cb_virt);
+                for (int a = 0; a < nbvirt_; a++) {
+                    for (int b = 0; b <= a; b++) {
+                        for (int c = 0; c < nbvirt_; c++) {
+                            for (int d = 0; d <= c; d++) {
+                                double value =
+                                    TEI_bb_abcd->operator()(a, b, c, d) + TEI_bb_abcd->operator()(b, a, d, c);
+                                value /= 2;
+                                TEI_bb_abcd->operator()(a, b, c, d) = value;
+                                TEI_bb_abcd->operator()(b, a, d, c) = value;
+                            }
+                        }
+                    }
+                }
                 if (print_ > 2) {
                     outfile->Printf("\tFinished BB\n");
                 }
@@ -400,6 +493,19 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
             std::shared_ptr<einsums::Tensor<double, 4>> TEI_aa_ijkl, TEI_ab_ijkl, TEI_bb_ijkl;
             TEI_aa_ijkl = tei_transform.contract_tei(Ca_occ, Ca_occ, Ca_occ, Ca_occ);
 
+            for (int i = 0; i < nalpha(); i++) {
+                for (int j = 0; j <= i; j++) {
+                    for (int k = 0; k < nalpha(); k++) {
+                        for (int l = 0; l <= k; l++) {
+                            double value = TEI_aa_ijkl->operator()(i, j, k, l) + TEI_aa_ijkl->operator()(j, i, l, k);
+                            value /= 2;
+                            TEI_aa_ijkl->operator()(i, j, k, l) = value;
+                            TEI_aa_ijkl->operator()(j, i, l, k) = value;
+                        }
+                    }
+                }
+            }
+
             if (rhf) {
                 if (print_ > 2) {
                     outfile->Printf("\tFinished transformation\n");
@@ -415,6 +521,20 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
                     outfile->Printf("\tFinished AB and BA\n");
                 }
                 TEI_bb_ijkl = tei_transform.contract_tei(Cb_occ, Cb_occ, Cb_occ, Cb_occ);
+
+                for (int i = 0; i < nbeta(); i++) {
+                    for (int j = 0; j <= i; j++) {
+                        for (int k = 0; k < nbeta(); k++) {
+                            for (int l = 0; l <= k; l++) {
+                                double value =
+                                    TEI_bb_ijkl->operator()(i, j, k, l) + TEI_bb_ijkl->operator()(j, i, l, k);
+                                value /= 2;
+                                TEI_bb_ijkl->operator()(i, j, k, l) = value;
+                                TEI_bb_ijkl->operator()(j, i, l, k) = value;
+                            }
+                        }
+                    }
+                }
                 if (print_ > 2) {
                     outfile->Printf("\tFinished BB\n");
                 }
@@ -485,6 +605,19 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
             std::shared_ptr<einsums::Tensor<double, 4>> TEI_aa_ijab, TEI_ab_ijab, TEI_bb_ijab;
 
             TEI_aa_ijab = tei_transform.contract_tei(Ca_occ, Ca_virt, Ca_occ, Ca_virt);
+
+            for (int i = 0; i < nalpha(); i++) {
+                for (int j = 0; j <= i; j++) {
+                    for (int a = 0; a < navirt_; a++) {
+                        for (int b = 0; b <= a; b++) {
+                            double value = TEI_aa_ijab->operator()(i, j, a, b) + TEI_aa_ijab->operator()(j, i, b, a);
+                            value /= 2;
+                            TEI_aa_ijab->operator()(i, j, a, b) = value;
+                            TEI_aa_ijab->operator()(j, i, b, a) = value;
+                        }
+                    }
+                }
+            }
             if (rhf) {
                 if (print_ > 2) {
                     outfile->Printf("\tFinished transformation\n");
@@ -500,6 +633,19 @@ void GeneralCC::tei_ao_to_antisym_so(std::shared_ptr<MintsHelper> mintshelper) {
                     outfile->Printf("\tFinished AB and BA\n");
                 }
                 TEI_bb_ijab = tei_transform.contract_tei(Cb_occ, Cb_virt, Cb_occ, Cb_virt);
+                for (int i = 0; i < nbeta(); i++) {
+                    for (int j = 0; j <= i; j++) {
+                        for (int a = 0; a < nbvirt_; a++) {
+                            for (int b = 0; b <= a; b++) {
+                                double value =
+                                    TEI_bb_ijab->operator()(i, j, a, b) + TEI_bb_ijab->operator()(j, i, b, a);
+                                value /= 2;
+                                TEI_bb_ijab->operator()(i, j, a, b) = value;
+                                TEI_bb_ijab->operator()(j, i, b, a) = value;
+                            }
+                        }
+                    }
+                }
                 if (print_ > 2) {
                     outfile->Printf("\tFinished BB\n");
                 }

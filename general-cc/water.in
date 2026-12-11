@@ -30,32 +30,32 @@ set {
 
 set FNOCC {
     DIIS_MAX_VECS 0
-    E_CONVERGENCE 1e-10
+    E_CONVERGENCE 1e-7
     R_CONVERGENCE 1e-6
 }
 
 set CCENERGY {
     R_CONVERGENCE 1e-6
-    E_CONVERGENCE 1e-10
+    E_CONVERGENCE 1e-7
     DIIS True
 }
 
 set GENERAL_CC {
-    METHOD ccsd
+    METHOD lccsdtq
     PRINT 2
     T1_TRANSFORM False
-    DIIS_T1 True
-    DIIS_T2 True
+    DIIS_T1 False
+    DIIS_T2 False
     R_CONVERGENCE 1e-6
-    E_CONVERGENCE 1e-10
+    E_CONVERGENCE 1e-7
 }
 
 set basis sto-3g
 
 E_expected = energy("ccsd")
-print(f"T1 diagnostic: {variable('CC T1 DIAGNOSTIC')}")
-print(f"D1 diagnostic: {variable('CC D1 DIAGNOSTIC')}")
-print(f"D2 diagnostic: {variable('CC D2 DIAGNOSTIC')}")
+#print(f"T1 diagnostic: {variable('CC T1 DIAGNOSTIC')}")
+#print(f"D1 diagnostic: {variable('CC D1 DIAGNOSTIC')}")
+#print(f"D2 diagnostic: {variable('CC D2 DIAGNOSTIC')}")
 
 print(f"Expected: {E_expected}")
 

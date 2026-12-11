@@ -85,7 +85,9 @@ void GeneralCC::contract_Wijka(diagram::triplet const& amps_spec, DiskTensor<dou
             W_list.emplace_back("W", num_C, num_K, num_B, num_J);
         }
 
-#pragma omp parallel for collapse(2)
+        bool failed_check = false;
+
+        // #pragma omp parallel for collapse(2)
         for (size_t at = 0; at < num_At; at++) {
             for (size_t it = 0; it < num_It; it++) {
                 auto& F = F_list[omp_get_thread_num()];
@@ -94,13 +96,12 @@ void GeneralCC::contract_Wijka(diagram::triplet const& amps_spec, DiskTensor<dou
                 F.zero();
 
                 if (amps_spec.amplitude == 1) {
-                    for (size_t j = 0; j < num_J; j++) {
-                        if (L_mult(j, it) == 0) {
+                    for (size_t b = 0; b < num_B; b++) {
+                        if (D_mult(b, at) == 0) {
                             continue;
                         }
-
-                        for (size_t b = 0; b < num_B; b++) {
-                            if (D_mult(b, at) == 0) {
+                        for (size_t j = 0; j < num_J; j++) {
+                            if (L_mult(j, it) == 0) {
                                 continue;
                             }
 
@@ -108,20 +109,18 @@ void GeneralCC::contract_Wijka(diagram::triplet const& amps_spec, DiskTensor<dou
                         }
                     }
                 } else {
-                    for (size_t j = 0; j < num_J; j++) {
-                        if (L_mult(j, it) == 0) {
+                    for (size_t b = 0; b < num_B; b++) {
+                        if (D_mult(b, at) == 0) {
                             continue;
                         }
-
-                        auto tn_view = (*tn_amps_[amps_spec.amplitude - 2])(All, L_index(j, it));
+                        auto tn_view = (*tn_amps_[amps_spec.amplitude - 2])(D_index(b, at), All);
                         auto& tn_tensor = tn_view.get();
-
-                        for (size_t b = 0; b < num_B; b++) {
-                            if (D_mult(b, at) == 0) {
+                        for (size_t j = 0; j < num_J; j++) {
+                            if (L_mult(j, it) == 0) {
                                 continue;
                             }
 
-                            F(b, j) = L_mult(j, it) * D_mult(b, at) * tn_tensor(D_index(b, at));
+                            F(b, j) = L_mult(j, it) * D_mult(b, at) * tn_tensor(L_index(j, it));
                         }
                     }
                 }
@@ -134,15 +133,14 @@ void GeneralCC::contract_Wijka(diagram::triplet const& amps_spec, DiskTensor<dou
                     // Form W.
                     W.zero();
                     auto W_view = (*integral)(io, All, All);
-                    for (size_t j = 0; j < num_J; j++) {
-                        for (size_t b = 0; b < num_B; b++) {
-                            for (size_t k = 0; k < num_K; k++) {
-                                if (KJ_mult(k, j) == 0) {
+                    for (size_t b = 0; b < num_B; b++) {
+                        for (size_t j = 0; j < num_J; j++) {
+                            for (size_t c = 0; c < num_C; c++) {
+                                if (CB_mult(c, b) == 0) {
                                     continue;
                                 }
-
-                                for (size_t c = 0; c < num_C; c++) {
-                                    if (CB_mult(c, b) == 0) {
+                                for (size_t k = 0; k < num_K; k++) {
+                                    if (KJ_mult(k, j) == 0) {
                                         continue;
                                     }
 

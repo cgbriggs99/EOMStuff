@@ -100,7 +100,8 @@ void GeneralCC::contract_Wiajb(diagram::triplet const& amps_spec, DiskTensor<dou
                                 continue;
                             }
 
-                            F(b, j) = L_mult(j, it) * D_mult(b, at) * (*t1_amps_)(D_index(b, at), L_index(j, it));
+                            F(b, j) =
+                                L_mult(j, it) * D_mult(b, at) * (*t1_amps_).subscript(D_index(b, at), L_index(j, it));
                         }
                     }
                 } else {
@@ -117,7 +118,8 @@ void GeneralCC::contract_Wiajb(diagram::triplet const& amps_spec, DiskTensor<dou
                                 continue;
                             }
 
-                            F(b, j) = L_mult(j, it) * D_mult(b, at) * tn_tensor(D_index(b, at));
+                            F(b, j) = L_mult.subscript(j, it) * D_mult.subscript(b, at) *
+                                      tn_tensor.subscript(D_index.subscript(b, at));
                         }
                     }
                 }
@@ -138,17 +140,8 @@ void GeneralCC::contract_Wiajb(diagram::triplet const& amps_spec, DiskTensor<dou
                         for (size_t j = 0; j < num_J; j++) {
                             for (size_t b = 0; b < num_B; b++) {
                                 for (size_t k = 0; k < num_K; k++) {
-                                    if (KJ_mult(k, j) == 0) {
-                                        continue;
-                                    }
-
                                     for (size_t c = 0; c < num_C; c++) {
-                                        if (CB_mult(c, b) == 0) {
-                                            continue;
-                                        }
-
-                                        W(c, k, b, j) =
-                                            KJ_mult(k, j) * CB_mult(c, b) * W_view(CB_index(c, b), KJ_index(k, j));
+                                        W(c, k, b, j) = W_view(b + c, k + j);
                                     }
                                 }
                             }

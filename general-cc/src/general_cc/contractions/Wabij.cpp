@@ -25,6 +25,8 @@ void GeneralCC::contract_Wabij(DiskTensor<double, 4>* out) const {
         auto out_view = (*out)(All, All, 0, 0);
         auto& out_tensor = out_view.get();
         out_tensor = *integral;
+        
+        
     } else {
         std::shared_ptr<Tensor<double, 3>> B_Qai, B_aiQ;
 

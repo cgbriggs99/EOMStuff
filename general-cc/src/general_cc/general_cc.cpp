@@ -267,7 +267,7 @@ GeneralCC::GeneralCC(diagram::Theory theory, SharedWavefunction ref_wfn, Options
     tn_files_.reserve(theory.get_level() - 1);
     tn_amps_.reserve(theory.get_level() - 1);
     for (int i = 0; i < theory.get_level() - 1; i++) {
-        auto tn_name = std::format("general_cc.t{}.h5", i + 2);
+        auto tn_name = fmt::format("general_cc.t{}.h5", i + 2);
 
         auto unfactored = builder->compute_residual(
             i + 2, theory.get_level(), theory.do_skip_singles() || t1_transformed_, !t1_transformed_ && canonical_);
@@ -299,7 +299,7 @@ GeneralCC::GeneralCC(diagram::Theory theory, SharedWavefunction ref_wfn, Options
         tn_files_.push_back(h5::create(tn_name, H5F_ACC_TRUNC));
         size_t ab = binomial_coefficient(nvirt_, i + 2), ij = binomial_coefficient(nocc_, i + 2);
         log(2, "Creating tensor with dimensions %zu by %zu\n", ab, ij);
-        tn_amps_.push_back(std::make_shared<DiskTensor<double, 2>>(tn_files_[i], "amplitudes", ab, ij));
+        tn_amps_.push_back(std::make_shared<DiskTensor<double, 2>>(tn_files_[i], "/amplitudes", ab, ij));
         zero_tensor(tn_amps_[i].get());
 
         //                break;

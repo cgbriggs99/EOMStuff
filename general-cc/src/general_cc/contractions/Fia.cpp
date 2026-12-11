@@ -29,6 +29,12 @@ void GeneralCC::contract_Fia(diagram::triplet const& amps_spec, einsums::DiskTen
     int At_inds, It_inds, B_inds, J_inds;
     size_t num_At, num_It, num_B, num_J, num_C, num_K;
 
+    std::shared_ptr<einsums::DiskTensor<double, 2>> t_amps;
+
+    if (amps_spec.amplitude > 1) {
+        t_amps = tn_amps_[amps_spec.amplitude - 2];
+    }
+
     if (out->dim(2) == 1) {
         if (out->dim(3) == 1) {
             // No outside lines.
@@ -58,33 +64,36 @@ void GeneralCC::contract_Fia(diagram::triplet const& amps_spec, einsums::DiskTen
 
                     if (amps_spec.amplitude == 1) {
                         for (size_t j = 0; j < num_J; j++) {
-                            if (L_mult(j, it) == 0) {
+                            if (L_mult.subscript(j, it) == 0) {
                                 continue;
                             }
 
                             for (size_t b = 0; b < num_B; b++) {
-                                if (D_mult(b, at) == 0) {
+                                if (D_mult.subscript(b, at) == 0) {
                                     continue;
                                 }
 
-                                F(b, j) = L_mult(j, it) * D_mult(b, at) * (*t1_amps_)(D_index(b, at), L_index(j, it));
+                                F.subscript(b, j) =
+                                    L_mult.subscript(j, it) * D_mult.subscript(b, at) *
+                                    (*t1_amps_).subscript(D_index.subscript(b, at), L_index.subscript(j, it));
                             }
                         }
                     } else {
                         for (size_t j = 0; j < num_J; j++) {
-                            if (L_mult(j, it) == 0) {
+                            if (L_mult.subscript(j, it) == 0) {
                                 continue;
                             }
 
-                            auto tn_view = (*tn_amps_[amps_spec.amplitude - 2])(All, L_index(j, it));
+                            auto tn_view = t_amps->operator()(All, L_index(j, it));
                             auto& tn_tensor = tn_view.get();
 
                             for (size_t b = 0; b < num_B; b++) {
-                                if (D_mult(b, at) == 0) {
+                                if (D_mult.subscript(b, at) == 0) {
                                     continue;
                                 }
 
-                                F(b, j) = L_mult(j, it) * D_mult(b, at) * tn_tensor(D_index(b, at));
+                                F.subscript(b, j) = L_mult.subscript(j, it) * D_mult.subscript(b, at) *
+                                                    tn_tensor.subscript(D_index.subscript(b, at));
                             }
                         }
                     }
@@ -115,7 +124,6 @@ void GeneralCC::contract_Fia(diagram::triplet const& amps_spec, einsums::DiskTen
             for (size_t i = 0; i < omp_get_max_threads(); i++) {
                 F_list.emplace_back("F", num_J);
             }
-
 #pragma omp parallel for collapse(2)
             for (size_t at = 0; at < num_At; at++) {
                 for (size_t it = 0; it < num_It; it++) {
@@ -124,18 +132,18 @@ void GeneralCC::contract_Fia(diagram::triplet const& amps_spec, einsums::DiskTen
 
                     if (amps_spec.amplitude == 1) {
                         for (size_t j = 0; j < num_J; j++) {
-                            F(j) = (*t1_amps_)(at, j);
+                            F.subscript(j) = (*t1_amps_).subscript(at, j);
                         }
 
                     } else {
-                        auto tn_view = (*tn_amps_[amps_spec.amplitude - 2])(at, All);
+                        auto tn_view = t_amps->operator()(at, All);
                         auto& tn_tensor = tn_view.get();
                         for (size_t j = 0; j < num_J; j++) {
                             if (L_mult(j, it) == 0) {
                                 continue;
                             }
 
-                            F(j) = L_mult(j, it) * tn_tensor(L_index(j, it));
+                            F.subscript(j) = L_mult.subscript(j, it) * tn_tensor.subscript(L_index.subscript(j, it));
                         }
                     }
 
@@ -175,19 +183,19 @@ void GeneralCC::contract_Fia(diagram::triplet const& amps_spec, einsums::DiskTen
 
                 if (amps_spec.amplitude == 1) {
                     for (size_t b = 0; b < num_B; b++) {
-                        F(b) = (*t1_amps_)(b, it);
+                        F.subscript(b) = (*t1_amps_).subscript(b, it);
                     }
 
                 } else {
-                    auto tn_view = (*tn_amps_[amps_spec.amplitude - 2])(All, it);
+                    auto tn_view = t_amps->operator()(All, it);
                     auto& tn_tensor = tn_view.get();
 
                     for (size_t b = 0; b < num_B; b++) {
-                        if (D_mult(b, at) == 0) {
+                        if (D_mult.subscript(b, at) == 0) {
                             continue;
                         }
 
-                        F(b) = D_mult(b, at) * tn_tensor(D_index(b, at));
+                        F.subscript(b) = D_mult.subscript(b, at) * tn_tensor.subscript(D_index.subscript(b, at));
                     }
                 }
 

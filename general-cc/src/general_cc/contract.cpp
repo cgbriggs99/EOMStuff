@@ -18,6 +18,7 @@
 #include "psi4/libmints/wavefunction.h"
 #include "psi4/libpsio/psio.hpp"
 #include "psi4/libpsio/psio.hpp"
+#include "psi4/libqt/qt.h"
 
 #include <list>
 
@@ -366,27 +367,80 @@ void GeneralCC::contract_with_intermediate(diagram::triplet const& amps_spec,
 
     einsums::Tensor<double, 2> F("F intermediate", num_B, num_J);
     einsums::Tensor<double, 4> W("W intermediate", num_C, num_K, num_B, num_J);
+
+    std::unique_ptr<einsums::DiskView<double, 4, 4>> intermediate_cache;
+    einsums::Dim<4> intermediate_pos, intermediate_blocks{1, 1, default_block_size, default_block_size};
+
     // #pragma omp parallel for collapse(2)
-    for (size_t at = 0; at < num_At; at++) {
-        for (size_t it = 0; it < num_It; it++) {
-            F.zero();
+    if (amps_spec.amplitude == 1) {
+        for (size_t at = 0; at < num_At; at++) {
+            for (size_t it = 0; it < num_It; it++) {
+                F.zero();
 
-            if (amps_spec.amplitude == 1) {
                 for (size_t b = 0; b < num_B; b++) {
-                    const auto D_scale = D_mult(b, at);
-                    if (D_scale == 0) {
-                        continue;
-                    }
                     for (size_t j = 0; j < num_J; j++) {
-                        const auto L_scale = L_mult(j, it);
-                        if (L_scale == 0) {
-                            continue;
-                        }
-
-                        F(b, j) = D_scale * L_scale * (*t1_amps_)(D_index(b, at), L_index(j, it));
+                        F.subscript(b, j) = (*t1_amps_).subscript(D_index.subscript(b, at), L_index.subscript(j, it));
                     }
                 }
-            } else {
+
+                for (size_t io = 0; io < num_Io; io++) {
+                    if (In_mult(io, it) == 0) {
+                        continue;
+                    }
+                    for (size_t ao = 0; ao < num_Ao; ao++) {
+                        if (An_mult(ao, at) == 0) {
+                            continue;
+                        }
+                        // Form W.
+                        W.zero();
+                        auto W_view = intermediate(ao, io, All, All);
+                        auto const& W_tensor = W_view.get();
+                        for (size_t c = 0; c < num_C; c++) {
+                            for (size_t k = 0; k < num_K; k++) {
+                                for (size_t b = 0; b < num_B; b++) {
+                                    const double CB_scale = CB_mult.subscript(c, b);
+                                    if (CB_scale == 0) {
+                                        continue;
+                                    }
+
+                                    const size_t CB_base = CB_index.subscript(c, b);
+                                    const size_t CB_offset = CB_base % default_block_size;
+
+                                    for (size_t j = 0; j < num_J; j++) {
+                                        const double KJ_scale = KJ_mult.subscript(k, j);
+                                        if (KJ_scale == 0) {
+                                            continue;
+                                        }
+
+                                        const size_t KJ_base = KJ_index.subscript(k, j);
+                                        const size_t KJ_offset = KJ_base % default_block_size;
+
+                                        detail::cache_view_tuned(&intermediate_cache, &intermediate_pos, intermediate,
+                                                                 Dim{ao, io, CB_base, KJ_base}, intermediate_blocks);
+
+                                        W.subscript(c, k, b, j) =
+                                            CB_scale * KJ_scale * intermediate_cache->get()(0, 0, CB_offset, KJ_offset);
+                                    }
+                                }
+                            }
+                        }
+
+                        auto out_view = (*out)(An_index(ao, at), In_index(io, it), All, All);
+                        auto& out_tensor = out_view.get();
+
+                        tensor_algebra::einsum(1.0, Indices{index::C, index::K}, &out_tensor,
+                                               static_cast<double>(An_mult(ao, at) * In_mult(io, it)),
+                                               Indices{index::C, index::K, index::B, index::J}, W,
+                                               Indices{index::B, index::J}, F);
+                    }
+                }
+            }
+        }
+    } else {
+        for (size_t at = 0; at < num_At; at++) {
+            for (size_t it = 0; it < num_It; it++) {
+                F.zero();
+
                 for (size_t b = 0; b < num_B; b++) {
                     const auto D_scale = D_mult(b, at);
                     if (D_scale == 0) {
@@ -410,52 +464,63 @@ void GeneralCC::contract_with_intermediate(diagram::triplet const& amps_spec,
                         F(b, j) = D_scale * L_scale * t_cache->get().operator()(D_offset, L_offset);
                     }
                 }
-            }
 
-            for (size_t io = 0; io < num_Io; io++) {
-                if (In_mult(io, it) == 0) {
-                    continue;
-                }
-
-                for (size_t ao = 0; ao < num_Ao; ao++) {
-                    if (An_mult(ao, at) == 0) {
+                for (size_t io = 0; io < num_Io; io++) {
+                    if (In_mult(io, it) == 0) {
                         continue;
                     }
 
-                    // Form W.
-                    W.zero();
-                    auto W_view = intermediate(ao, io, All, All);
-                    auto const& W_tensor = W_view.get();
-                    for (size_t c = 0; c < num_C; c++) {
-                        for (size_t k = 0; k < num_K; k++) {
-                            for (size_t b = 0; b < num_B; b++) {
-                                if (CB_mult(c, b) == 0) {
-                                    continue;
-                                }
-                                for (size_t j = 0; j < num_J; j++) {
-                                    if (KJ_mult(k, j) == 0) {
+                    for (size_t ao = 0; ao < num_Ao; ao++) {
+                        if (An_mult(ao, at) == 0) {
+                            continue;
+                        }
+
+                        // Form W.
+                        W.zero();
+                        auto W_view = intermediate(ao, io, All, All);
+                        auto const& W_tensor = W_view.get();
+                        for (size_t c = 0; c < num_C; c++) {
+                            for (size_t k = 0; k < num_K; k++) {
+                                for (size_t b = 0; b < num_B; b++) {
+                                    const double CB_scale = CB_mult.subscript(c, b);
+                                    if (CB_scale == 0) {
                                         continue;
                                     }
 
-                                    W(c, k, b, j) =
-                                        KJ_mult(k, j) * CB_mult(c, b) * W_tensor(CB_index(c, b), KJ_index(k, j));
+                                    const size_t CB_base = CB_index.subscript(c, b);
+                                    const size_t CB_offset = CB_base % default_block_size;
+
+                                    for (size_t j = 0; j < num_J; j++) {
+                                        const double KJ_scale = KJ_mult.subscript(k, j);
+                                        if (KJ_scale == 0) {
+                                            continue;
+                                        }
+
+                                        const size_t KJ_base = KJ_index.subscript(k, j);
+                                        const size_t KJ_offset = KJ_base % default_block_size;
+
+                                        detail::cache_view_tuned(&intermediate_cache, &intermediate_pos, intermediate,
+                                                                 Dim{ao, io, CB_base, KJ_base}, intermediate_blocks);
+
+                                        W.subscript(c, k, b, j) =
+                                            CB_scale * KJ_scale * intermediate_cache->get()(0, 0, CB_offset, KJ_offset);
+                                    }
                                 }
                             }
                         }
+
+                        auto out_view = (*out)(An_index(ao, at), In_index(io, it), All, All);
+                        auto& out_tensor = out_view.get();
+
+                        tensor_algebra::einsum(1.0, Indices{index::C, index::K}, &out_tensor,
+                                               static_cast<double>(An_mult(ao, at) * In_mult(io, it)),
+                                               Indices{index::C, index::K, index::B, index::J}, W,
+                                               Indices{index::B, index::J}, F);
                     }
-
-                    auto out_view = (*out)(An_index(ao, at), In_index(io, it), All, All);
-                    auto& out_tensor = out_view.get();
-
-                    tensor_algebra::einsum(1.0, Indices{index::C, index::K}, &out_tensor,
-                                           static_cast<double>(An_mult(ao, at) * In_mult(io, it)),
-                                           Indices{index::C, index::K, index::B, index::J}, W,
-                                           Indices{index::B, index::J}, F);
                 }
             }
         }
     }
-    //    }
 }
 
 void GeneralCC::contract(diagram::FactoredDiagram const& diagrams, einsums::DiskTensor<double, 4>* out, int In_inds,
@@ -468,14 +533,19 @@ void GeneralCC::contract(diagram::FactoredDiagram const& diagrams, einsums::Disk
     auto triple = diagrams.get_triplet();
 
     for (const auto& leaf : diagrams.get_leaves()) {
+        std::string info_str = leaf.to_string();
         if (print_ >= 4) {
-            outfile->Printf("Handling subterm %s\n", leaf.to_string().c_str());
+            outfile->Printf("Handling subterm %s\n", info_str.c_str());
         }
+        psi::timer_on(info_str);
         contract_interaction(triple, leaf.get_interaction(), out, leaf.factor_denominator());
+        psi::timer_off(info_str);
     }
     unsigned short nvirt = nvirt_, nocc = nocc_;
 
     if (diagrams.get_branches().size() != 0) {
+        std::string info_str = fmt::format("Level {}", level);
+        psi::timer_on(info_str);
         size_t num_C, num_K, num_Io, num_Ao;
         int Io_inds, Ao_inds, new_C_inds, new_K_inds;
         int It_inds = triple.external_holes();
@@ -518,8 +588,12 @@ void GeneralCC::contract(diagram::FactoredDiagram const& diagrams, einsums::Disk
 
             log(4, "Finished generating intermediate. Adding its contribution for level %d.\n", level);
 
+            psi::timer_on("Intermediate");
             contract_with_intermediate(triple, intermediate, out, Ao_inds, Io_inds, C_inds, K_inds);
+            psi::timer_off("Intermediate");
         }
+
+        psi::timer_off(info_str);
     }
 }
 
@@ -564,8 +638,8 @@ double GeneralCC::energy_contract() const {
                         }
                     }
 
-                    tensor_algebra::einsum(1.0, Indices{}, &term3, 0.5 * (*t1_amps_)(a, i), Indices{index::b, index::j}, temp2,
-                                           Indices{index::b, index::j}, *t1_amps_);
+                    tensor_algebra::einsum(1.0, Indices{}, &term3, 0.5 * (*t1_amps_)(a, i), Indices{index::b, index::j},
+                                           temp2, Indices{index::b, index::j}, *t1_amps_);
                 }
             }
         }

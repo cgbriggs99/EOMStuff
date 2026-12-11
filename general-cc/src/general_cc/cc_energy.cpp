@@ -20,8 +20,10 @@
 #include "psi4/libmints/wavefunction.h"
 #include "psi4/libpsio/psio.hpp"
 #include "psi4/libpsio/psio.hpp"
+#include "psi4/libqt/qt.h"
 
 #include <list>
+#include <immintrin.h>
 
 using namespace einsums;
 using namespace std;
@@ -33,17 +35,20 @@ double GeneralCC::compute_iteration_energy() const { return energy_contract(); }
 double GeneralCC::compute_correction_energy() const { return 0; }
 
 double GeneralCC::compute_energy() {
+    printf("The MXCSR register is %x\n", _mm_getcsr());
     double prev_energy = 0, energy = 0;
     int cycles = 0;
 
     std::vector<einsums::DiskTensor<double, 4>> residuals;
+    
+    
 
-    residuals.emplace_back(temp_file_, "/residuals/t1", nvirt_, nocc_, 1, 1);
+    residuals.emplace_back(temp_file_, "/t1_residual", nvirt_, nocc_, 1, 1);
 
     for (size_t i = 0; i < tn_files_.size(); i++) {
         size_t num_It = binomial_coefficient(nocc_, i + 2);
         size_t num_At = binomial_coefficient(nvirt_, i + 2);
-        residuals.emplace_back(tn_files_[i], "/residuals/residual", num_At, num_It, 1, 1);
+        residuals.emplace_back(tn_files_[i], "/residual", num_At, num_It, 1, 1);
     }
 
     std::shared_ptr<DIISMethod<einsums::Tensor<double, 2>>> diis_t1{nullptr}, diis_t2{nullptr};
@@ -125,6 +130,7 @@ double GeneralCC::compute_energy() {
 
         auto t2_view = (*tn_amps_[0])(All, All);
         auto& t2_amps = t2_view.get();
+
         *prev_t2 -= t2_amps;
 
         tensor_algebra::einsum(0.0, Indices{}, &rmsd, 1.0 / (prev_t2->dim(0) * prev_t2->dim(1)),

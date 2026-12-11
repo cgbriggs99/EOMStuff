@@ -128,20 +128,17 @@ void GeneralCC::contract_Wijab(diagram::triplet const& amps_spec, DiskTensor<dou
                 }
             }
         } else {
-            
-            
             for (size_t at = 0; at < num_At; at++) {
                 for (size_t it = 0; it < num_It; it++) {
                     F.zero();
 
                     for (size_t b = 0; b < num_B; b++) {
-                        if (D_mult(b, at) == 0) {
+                        const double scale = D_mult(b, at);
+                        if (scale == 0) {
                             continue;
                         }
                         auto tn_view = (*tn_amps_[amps_spec.amplitude - 2])(D_index(b, at), All);
                         auto const& tn_tensor = tn_view.get();
-
-                        const double scale = D_mult(b, at);
 
                         for (size_t j = 0; j < num_J; j++) {
                             if (L_mult(j, it) == 0) {

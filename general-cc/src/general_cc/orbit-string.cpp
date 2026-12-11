@@ -76,7 +76,7 @@ OrbitString::OrbitString(std::vector<unsigned short> orbitals, unsigned short ma
 OrbitString::OrbitString(unsigned short length, unsigned short max_orbital, Spin spin) : length_ { length }, max_orbital_ { max_orbital }, spin_ {
         spin } {
 
-    if (length_ >= max_orbital_) {
+    if (length_ > max_orbital_) {
         throw std::runtime_error("Determinants with more indices than orbitals will be zero!");
     }
 
