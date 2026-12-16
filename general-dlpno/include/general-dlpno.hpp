@@ -27,31 +27,40 @@
  *
  * @END LICENSE
  */
- 
- /*
-  * Author: Connor Briggs
-  */
-  
+
+/*
+ * Author: Connor Briggs
+ */
+
 #ifndef __PSI_GENERAL_DLPNO_HPP_
 #define __PSI_GENERAL_DLPNO_HPP_
 
+#include <cstdint>
+#include <vector>
+#include <string>
+
+#include "psi4/pragma.h"
 #include "psi4/psi4-dec.h"
 #include "psi4/libpsi4util/PsiOutStream.h"
 #include "psi4/liboptions/liboptions.h"
 #include "psi4/libmints/wavefunction.h"
 #include "psi4/libpsio/psio.hpp"
-#include "psi4/libpsio/psio.hpp"
 #include "psi4/dlpno/dlpno.h"
 
-namespace psi::general_dlpno {
-	
-	class GeneralDLPNO : public psi::DLPNO {
-		public:
-		
-		double compute_energy() override;
-	};
-	
-}
+namespace psi {
+namespace general_dlpno {
 
+class PSI_API GeneralDLPNO : public psi::dlpno::DLPNO {
+public:
+    GeneralDLPNO(psi::SharedWavefunction ref_wfn, psi::Options &options);
+
+    double compute_energy() override;
+
+protected:
+    std::vector<double> cutoffs_;
+
+};
+}
+}
 
 #endif

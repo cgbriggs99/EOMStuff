@@ -49,3 +49,16 @@
 
 .cproject
 .project
+.pydevproject
+
+*/__pycache__
+__pycache__
+*/output.dat
+timer.dat
+.settings
+*.tensor
+*.h5
+*.clean
+*.out
+*.dat
+/build/
